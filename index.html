@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Il calendario dell'avvento di Paolo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/+esm"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scena"></canvas>
+  <div class="vignetta" aria-hidden="true"></div>
+
+  <section id="intro">
+    <div class="intro-contenuto">
+      <p class="occhiello">Avvento 2026</p>
+      <h1>
+        <span class="riga"><span>Il calendario</span></span>
+        <span class="riga"><span>di <em>Paolo</em></span></span>
+      </h1>
+      <p class="intro-testo">Ventiquattro regali intorno a un pianoforte. In ognuno c'è una curiosità sulla musica o su di te, e una nota da suonare.</p>
+      <button id="entra" disabled>Accordo il pianoforte…</button>
+      <p class="intro-nota">Alza il volume</p>
+    </div>
+  </section>
+
+  <header id="hud">
+    <div class="marchio">
+      <span>Avvento 2026</span>
+      <strong>per <em>Paolo</em></strong>
+    </div>
+    <div class="comandi">
+      <span id="badge-anteprima" class="badge" hidden>Anteprima</span>
+      <button id="vista" class="tondo" aria-label="Torna alla vista iniziale" title="Torna alla vista iniziale">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /></svg>
+      </button>
+      <button id="musica" class="tondo" aria-label="Spegni la musica" title="Spegni la musica">
+        <svg class="on" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>
+        <svg class="off" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /><path d="M3 3l18 18" /></svg>
+      </button>
+      <button id="audio" class="tondo" aria-label="Audio acceso" title="Audio">
+        <svg class="on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
+        <svg class="off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <footer id="barra">
+    <div id="progresso" class="progresso" aria-label="Regali"></div>
+    <p id="conteggio" class="conteggio"></p>
+    <p class="suggerimento">Trascina per girare intorno al pianoforte. Clicca un regalo per aprirlo. Anche i tasti suonano.</p>
+  </footer>
+
+  <aside id="firma" class="firma" aria-label="Dedica">
+    <svg class="firma-icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" /></svg>
+    <div>
+      <p class="firma-da">Gifted by <em>Marta</em></p>
+      <p class="firma-aiuto">with a little help from Pana <span aria-hidden="true">♪</span></p>
+    </div>
+  </aside>
+
+  <div id="etichetta" class="etichetta-hover"></div>
+
+  <aside id="scheda" aria-hidden="true" aria-live="polite">
+    <button class="chiudi" id="chiudi" aria-label="Chiudi">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+    <div class="numero-grande" id="s-numero"></div>
+    <p class="s-data a" id="s-data"></p>
+    <span class="s-tipo a" id="s-tipo"></span>
+    <h2 class="a" id="s-titolo"></h2>
+    <p class="s-testo a" id="s-testo"></p>
+    <p class="s-todo a" id="s-todo" hidden>Casella da completare: riscrivi il testo in contenuti.js</p>
+    <div class="s-azioni a">
+      <button id="s-nota" class="pulsante secondario">Risuona la nota</button>
+      <a id="s-link" class="pulsante" target="_blank" rel="noopener" hidden>Ascolta</a>
+      <button id="s-melodia" class="pulsante" hidden>Suona la melodia</button>
+      <button id="s-phon" class="pulsante" hidden>Accendi il phon</button>
+      <button id="s-piaciuto" class="pulsante" hidden>Ti è piaciuto questo regalo?</button>
+    </div>
+  </aside>
+
+  <div id="sondaggio" class="sondaggio" hidden>
+    <div class="sondaggio-scheda" role="dialog" aria-modal="true" aria-labelledby="sondaggio-titolo">
+      <button id="sondaggio-chiudi" class="chiudi" aria-label="Chiudi">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div class="domanda">
+        <p class="sondaggio-occhiello">Una domanda importante</p>
+        <h2 id="sondaggio-titolo">Ti è piaciuto questo regalo?</h2>
+        <div class="risposte">
+          <button id="risposta-si" class="risposta si">Sì</button>
+          <button id="risposta-no" class="risposta no">No</button>
+        </div>
+        <p class="sondaggio-nota" id="sondaggio-nota"></p>
+      </div>
+      <div class="grazie">
+        <p class="sondaggio-occhiello">Risposta registrata</p>
+        <h2>Lo sapevo!</h2>
+        <p class="grazie-testo">Buon Natale, Paolo. Marta (e il phon) ti augurano buone feste.</p>
+        <button id="sondaggio-fine" class="pulsante">Chiudi</button>
+      </div>
+    </div>
+    <div id="cursore-finto" class="cursore-finto" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M4 2 L4 20 L8.5 15.5 L11.5 22 L14 21 L11 14.5 L17 14.5 Z" /></svg>
+    </div>
+  </div>
+
+  <div id="avviso" class="avviso" role="status"></div>
+
+  <div id="errore" class="errore" hidden>
+    <p>Questo browser non riesce a mostrare la scena 3D.<br />Prova ad aprire il sito con Chrome, Safari o Firefox aggiornati.</p>
+  </div>
+
+  <script src="contenuti.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
