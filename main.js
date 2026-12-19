@@ -21,11 +21,10 @@ const ORDINE = [7, 1, 18, 12, 3, 15, 21, 9, 5, 16, 11, 2, 19, 14, 22, 6, 10, 20,
 
 const aperti = new Set(JSON.parse(localStorage.getItem(CHIAVE) || "[]"));
 const salva = () => localStorage.setItem(CHIAVE, JSON.stringify([...aperti]));
-const sbloccato = (g) => anteprima || new Date() >= new Date(ANNO, 11, g);
-const eOggi = (g) => {
-  const d = new Date();
-  return d.getFullYear() === ANNO && d.getMonth() === 11 && d.getDate() === g;
-};
+// Il calendario si regala dopo il 24: tutti i regali sono apribili da subito
+// e non c'è un "regalo di oggi".
+const sbloccato = () => true;
+const eOggi = () => false;
 const giorniMancanti = (g) => Math.ceil((new Date(ANNO, 11, g) - new Date()) / 864e5);
 const voce = (g) => CONTENUTI.find((c) => c.giorno === g);
 const $ = (s) => document.querySelector(s);
