@@ -987,150 +987,317 @@ function oggPhon({ cavo = true, particella = 0.36 } = {}) {
   return g;
 }
 
-// Pelo finto: tante piccole pennellate chiare e scure sopra il colore di base.
-function pennellatePelo(x, w, h, quante = 2600) {
-  for (let i = 0; i < quante; i++) {
-    const px = Math.random() * w;
-    const py = Math.random() * h;
-    const chiaro = Math.random() > 0.5;
-    x.strokeStyle = chiaro ? "rgba(255,255,255,0.09)" : "rgba(60,50,45,0.06)";
-    x.lineWidth = 1 + Math.random();
-    x.beginPath();
-    x.moveTo(px, py);
-    x.lineTo(px + (Math.random() - 0.5) * 3, py + 3 + Math.random() * 5);
-    x.stroke();
+// ---------------------------------------------------------------------
+// Pelliccia a strati: la stessa forma viene ridisegnata molte volte, ogni
+// volta un po' più gonfia, e in ogni strato restano solo le punte dei peli.
+// Il canale alfa della texture dice quanto è lungo il pelo in quel punto.
+// ---------------------------------------------------------------------
+const STRATI_PELO = 30;
+
+function materialePelo({ map = null, colore = 0xffffff, lunghezza, densita, gravita = 0, onda = 0 }) {
+  const m = new THREE.MeshStandardMaterial({ color: colore, map, roughness: 0.95 });
+  m.defines = { USE_UV: "" };
+  const uni = {
+    uLung: { value: lunghezza },
+    uDens: { value: new THREE.Vector2(densita[0], densita[1]) },
+    uStrati: { value: STRATI_PELO },
+    uGrav: { value: gravita },
+    uOnda: { value: onda },
+    uTempo: { value: 0 },
+  };
+  m.userData.uni = uni;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uLung, uStrati, uGrav, uOnda, uTempo;\nvarying float vStrato;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  float strato = float(gl_InstanceID + 1) / uStrati;
+#else
+  float strato = 0.0;
+#endif
+  vStrato = strato;
+  transformed.x += sin(uTempo * 2.2 - uv.x * 4.0) * uOnda * uv.x * uv.x;
+  transformed += normalize(objectNormal) * uLung * strato;
+  transformed.y -= uGrav * strato * strato;`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform vec2 uDens;
+varying float vStrato;
+float hashPelo(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+  float lungPelo = diffuseColor.a;
+  if (vStrato > 0.0) {
+    vec2 cu = vUv * uDens;
+    vec2 cella = floor(cu);
+    float h = hashPelo(cella);
+    vec2 centro = vec2(hashPelo(cella + 3.7), hashPelo(cella + 9.1)) - 0.5;
+    float d = length(fract(cu) - 0.5 - centro * 0.4);
+    float lung = (0.5 + 0.5 * h) * lungPelo;
+    if (vStrato > lung) discard;
+    if (d > 0.62 * (1.0 - vStrato / lung)) discard;
+    diffuseColor.rgb *= 0.9 + 0.2 * h;
   }
+  // Più scuro alla radice, più chiaro e lucido in punta.
+  diffuseColor.rgb *= mix(0.5, 1.08, pow(vStrato, 0.65));
+  diffuseColor.a = 1.0;`
+      );
+  };
+  return m;
 }
 
-// Frankie Francuzzo, il gatto di Paolo: un peluche color crema con maschera,
-// orecchie e coda grigio-azzurre, occhi azzurri e collarino natalizio.
+// Una parte del corpo con la pelliccia: la pelle sotto e gli strati di pelo sopra.
+function partePelosa(geo, mat, { pos = [0, 0, 0], scala = [1, 1, 1], rot = [0, 0, 0] } = {}) {
+  const parte = new THREE.Group();
+  parte.position.set(...pos);
+  parte.rotation.set(...rot);
+  parte.scale.set(...scala);
+  parte.add(new THREE.Mesh(geo, mat));
+  const strati = new THREE.InstancedMesh(geo, mat, STRATI_PELO);
+  strati.frustumCulled = false;
+  parte.add(strati);
+  return parte;
+}
+
+// Sfera pelosa: la lunghezza e la densità del pelo restano uguali in metri,
+// qualunque sia la dimensione della sfera.
+function sferaPelosa({ raggio, pos, scala = [1, 1, 1], rot, map, colore, pelo = 0.03, gravita = 0.004, seg = [48, 32], cella = 0.0065 }) {
+  const r = raggio * (scala[0] + scala[1] + scala[2]) / 3;
+  const mat = materialePelo({
+    map,
+    colore,
+    lunghezza: pelo / r,
+    densita: [(2 * Math.PI * r) / cella, (Math.PI * r) / cella],
+    gravita: gravita / r,
+  });
+  return partePelosa(new THREE.SphereGeometry(1, seg[0], seg[1]), mat, { pos, scala: scala.map((k) => k * raggio), rot });
+}
+
+// Converte una direzione sulla sfera nel punto corrispondente della sua texture.
+function puntoSuTexture(dir, w, h) {
+  const d = dir.clone().normalize();
+  let phi = Math.atan2(d.z, -d.x);
+  if (phi < 0) phi += Math.PI * 2;
+  return [(phi / (Math.PI * 2)) * w, (Math.acos(d.y) / Math.PI) * h];
+}
+
+function macchia(x, cx, cy, rx, ry, colore, alfa) {
+  x.save();
+  x.translate(cx, cy);
+  x.scale(rx / ry, 1);
+  const gr = x.createRadialGradient(0, 0, 0, 0, 0, ry);
+  gr.addColorStop(0, `rgba(${colore},${alfa})`);
+  gr.addColorStop(0.5, `rgba(${colore},${alfa * 0.7})`);
+  gr.addColorStop(1, `rgba(${colore},0)`);
+  x.fillStyle = gr;
+  x.beginPath();
+  x.arc(0, 0, ry, 0, Math.PI * 2);
+  x.fill();
+  x.restore();
+}
+
+// Texture di un colore (con leggere variazioni) e pelo lungo ovunque.
+const texPelo = (colori, verticale = true) =>
+  texCanvas(256, 256, (x, w, h) => {
+    const gr = verticale ? x.createLinearGradient(0, 0, 0, h) : x.createLinearGradient(0, 0, w, 0);
+    colori.forEach((c, i) => gr.addColorStop(i / (colori.length - 1), c));
+    x.fillStyle = gr;
+    x.fillRect(0, 0, w, h);
+  });
+
+// Iride azzurra con pupilla grande, venature e bordo scuro, come negli occhi di Frankie.
+const texIride = texCanvas(256, 256, (x, w) => {
+  const c = w / 2;
+  x.fillStyle = "#0b0a12";
+  x.fillRect(0, 0, w, w);
+  const gr = x.createRadialGradient(c, c, 30, c, c, 124);
+  gr.addColorStop(0, "#d4ecfb");
+  gr.addColorStop(0.45, "#9cc9ee");
+  gr.addColorStop(0.85, "#5a86b8");
+  gr.addColorStop(1, "#1d2a44");
+  x.fillStyle = gr;
+  x.beginPath();
+  x.arc(c, c, 124, 0, Math.PI * 2);
+  x.fill();
+  for (let i = 0; i < 160; i++) {
+    const a = Math.random() * Math.PI * 2;
+    x.strokeStyle = Math.random() > 0.5 ? "rgba(235,248,255,0.25)" : "rgba(40,70,120,0.25)";
+    x.lineWidth = 1 + Math.random() * 1.5;
+    x.beginPath();
+    x.moveTo(c + Math.cos(a) * 66, c + Math.sin(a) * 66);
+    x.lineTo(c + Math.cos(a) * (95 + Math.random() * 25), c + Math.sin(a) * (95 + Math.random() * 25));
+    x.stroke();
+  }
+  const pup = x.createRadialGradient(c, c, 0, c, c, 52);
+  pup.addColorStop(0, "#050408");
+  pup.addColorStop(0.85, "#120c16");
+  pup.addColorStop(1, "rgba(18,12,22,0)");
+  x.fillStyle = pup;
+  x.beginPath();
+  x.arc(c, c, 52, 0, Math.PI * 2);
+  x.fill();
+});
+
+// Frankie Francuzzo, il gatto di Paolo: un Ragdoll seduto, pelo crema lungo,
+// maschera, orecchie e coda grigio-azzurre, occhi azzurri.
 function oggGatto() {
   const g = new THREE.Group();
   const gatto = new THREE.Group();
-  gatto.scale.setScalar(0.8);
+  gatto.scale.setScalar(1.05);
+  gatto.position.y = 0.04;
   g.add(gatto);
+  const materialiPelo = [];
+  const aggiungi = (parte, padre = gatto) => {
+    padre.add(parte);
+    parte.traverse((o) => o.material?.userData?.uni && materialiPelo.push(o.material));
+    return parte;
+  };
 
-  const pelo = (opz) =>
-    new THREE.MeshPhysicalMaterial({ roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: 0xffffff, ...opz });
+  const crema = texPelo(["#e3d9cc", "#efe7dc", "#f4eee6"]);
+  const bianco = texPelo(["#f1ebe2", "#f8f4ee"]);
 
-  // Testa: la maschera grigia è dipinta sulla texture, davanti (u = 0.25).
-  const texTesta = texCanvas(512, 256, (x, w, h) => {
-    x.fillStyle = "#efe7dc";
-    x.fillRect(0, 0, w, h);
-    const maschera = (cx, cy, rx, ry, alfa) => {
-      x.save();
-      x.translate(cx, cy);
-      x.scale(rx / ry, 1);
-      const gr = x.createRadialGradient(0, 0, 0, 0, 0, ry);
-      gr.addColorStop(0, `rgba(96,102,118,${alfa})`);
-      gr.addColorStop(0.6, `rgba(112,118,134,${alfa * 0.8})`);
-      gr.addColorStop(1, "rgba(122,127,142,0)");
-      x.fillStyle = gr;
-      x.beginPath();
-      x.arc(0, 0, ry, 0, Math.PI * 2);
-      x.fill();
-      x.restore();
-    };
-    maschera(w * 0.25, h * 0.58, 74, 84, 1); // muso e occhi
-    maschera(w * 0.25, h * 0.58, 40, 50, 1); // centro più scuro
-    maschera(w * 0.25, h * 0.26, 46, 30, 0.6); // macchia sulla fronte
-    pennellatePelo(x, w, h);
-  });
-  const crema = pelo({ color: 0xffffff, map: texTesta });
-  const texCorpo = texCanvas(256, 256, (x, w, h) => {
-    const gr = x.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, "#e2d8cb");
-    gr.addColorStop(1, "#f3ece2");
-    x.fillStyle = gr;
-    x.fillRect(0, 0, w, h);
-    pennellatePelo(x, w, h, 1600);
-  });
-  const corpoMat = pelo({ color: 0xffffff, map: texCorpo });
-  const bianco = pelo({ color: 0xf8f3ec });
-  const grigio = pelo({ color: 0x7c8394 });
-
-  const corpo = pezzo(new THREE.SphereGeometry(0.4, 40, 28), corpoMat, 0, -0.2, -0.02);
-  corpo.scale.set(0.95, 1.05, 0.88);
-  const petto = pezzo(new THREE.SphereGeometry(0.26, 32, 20), bianco, 0, -0.08, 0.2);
-  petto.scale.set(1, 1.15, 0.7);
-  gatto.add(corpo, petto);
+  // Corpo seduto: busto, cosce, zampe anteriori e la gorgiera sul petto.
+  const busto = aggiungi(sferaPelosa({ raggio: 1, scala: [0.28, 0.36, 0.3], pos: [0, -0.2, -0.04], rot: [-0.22, 0, 0], map: crema, pelo: 0.05 }));
+  aggiungi(sferaPelosa({ raggio: 1, scala: [0.24, 0.28, 0.2], pos: [0, -0.04, 0.12], rot: [0.2, 0, 0], map: bianco, pelo: 0.065, gravita: 0.02 }));
   [-1, 1].forEach((v) => {
-    const zampa = pezzo(new THREE.SphereGeometry(0.1, 20, 14), bianco, v * 0.13, -0.56, 0.24);
-    zampa.scale.set(0.95, 0.7, 1.35);
-    const coscia = pezzo(new THREE.SphereGeometry(0.17, 24, 16), corpoMat, v * 0.24, -0.47, 0.02);
-    coscia.scale.set(0.8, 0.7, 1.2);
-    gatto.add(coscia, zampa);
+    aggiungi(sferaPelosa({ raggio: 1, scala: [0.15, 0.17, 0.24], pos: [v * 0.17, -0.43, -0.06], map: crema, pelo: 0.045 }));
+    const zampa = new THREE.CapsuleGeometry(1, 2.4, 8, 24);
+    const matZampa = materialePelo({ map: bianco, lunghezza: 0.03 / 0.055, densita: [(2 * Math.PI * 0.055) / 0.006, 0.4 / 0.006], gravita: 0.1 });
+    aggiungi(partePelosa(zampa, matZampa, { pos: [v * 0.085, -0.38, 0.16], scala: [0.055, 0.075, 0.055], rot: [0.08, 0, v * -0.04] }));
+    aggiungi(sferaPelosa({ raggio: 1, scala: [0.065, 0.045, 0.085], pos: [v * 0.09, -0.59, 0.2], map: bianco, pelo: 0.015, seg: [24, 16] }));
   });
 
-  // Collarino rosso con campanella.
-  const collare = pezzo(new THREE.TorusGeometry(0.25, 0.032, 10, 48), MAT.rosso, 0, 0.1, 0.08);
-  collare.rotation.x = Math.PI / 2 - 0.35;
-  const campanella = pezzo(new THREE.SphereGeometry(0.05, 16, 12), MAT.oro, 0, 0.01, 0.36);
-  gatto.add(collare, campanella);
+  // Coda a piumino: parte da dietro e si avvolge davanti alle zampe.
+  const percorso = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.52, -0.3),
+    new THREE.Vector3(0.24, -0.58, -0.22),
+    new THREE.Vector3(0.32, -0.6, 0.02),
+    new THREE.Vector3(0.24, -0.61, 0.22),
+    new THREE.Vector3(0.06, -0.61, 0.32),
+  ]);
+  const coda = new THREE.TubeGeometry(percorso, 64, 0.045, 16);
+  const matCoda = materialePelo({
+    map: texPelo(["#c9c2ba", "#8d8f9b", "#6f7382"], false),
+    lunghezza: 0.075,
+    densita: [1 / 0.006, (2 * Math.PI * 0.045) / 0.006],
+    gravita: 0.03,
+    onda: 0.035,
+  });
+  aggiungi(partePelosa(coda, matCoda));
 
-  // Testa, leggermente inclinata come nella foto.
+  // Testa: la maschera grigia, la fronte e le zone a pelo corto sono dipinte sulla texture.
   const testa = new THREE.Group();
-  testa.position.set(0, 0.36, 0.04);
+  testa.position.set(0, 0.26, 0.1);
   gatto.add(testa);
-  const cranio = pezzo(new THREE.SphereGeometry(0.3, 48, 32), crema);
-  cranio.scale.set(1.12, 0.96, 0.95);
-  testa.add(cranio);
-  [-1, 1].forEach((v) => {
-    const guancia = pezzo(new THREE.SphereGeometry(0.12, 24, 16), pelo({ color: 0xeee6da }), v * 0.21, -0.11, 0.02);
-    guancia.scale.set(1, 0.85, 0.9);
-    testa.add(guancia);
+  const SCALA_TESTA = new THREE.Vector3(0.235, 0.205, 0.21);
+  const dirOcchi = [-1, 1].map((v) => new THREE.Vector3(v * 0.42, 0.12, 0.9).normalize());
+  const texTesta = texCanvas(1024, 512, (x, w, h) => {
+    x.fillStyle = "#ece4d8";
+    x.fillRect(0, 0, w, h);
+    const punto = (dx, dy, dz) => puntoSuTexture(new THREE.Vector3(dx, dy, dz), w, h);
+    const [mx, my] = punto(0, -0.05, 1);
+    macchia(x, mx, my, 150, 120, "122,126,140", 1); // maschera
+    macchia(x, mx, my + 10, 80, 80, "96,100,114", 1); // centro più scuro intorno al naso
+    const [fx, fy] = punto(0, 0.6, 0.8);
+    macchia(x, fx, fy, 70, 40, "150,152,164", 0.7); // ombra sulla fronte
+    [-1, 1].forEach((v) => {
+      const [ox, oy] = punto(v * 0.75, 0.35, 0.2);
+      macchia(x, ox, oy, 70, 60, "140,143,156", 0.8); // verso le orecchie
+    });
+    // Pelo corto (alfa basso) intorno a occhi e naso, più lungo sulle guance.
+    const img = x.getImageData(0, 0, w, h);
+    const corto = [...dirOcchi.map((d) => [puntoSuTexture(d, w, h), 34, 0.12]), [punto(0, -0.25, 1), 70, 0.25]];
+    for (let py = 0; py < h; py++)
+      for (let px = 0; px < w; px++) {
+        let a = 1;
+        corto.forEach(([[cx, cy], r, min]) => {
+          const d = Math.hypot(px - cx, (py - cy) * 1.3) / r;
+          if (d < 1.6) a = Math.min(a, min + (1 - min) * THREE.MathUtils.smoothstep(d, 0.6, 1.6));
+        });
+        img.data[(py * w + px) * 4 + 3] = Math.round(a * 255);
+      }
+    x.putImageData(img, 0, 0);
   });
-  const muso = pezzo(new THREE.SphereGeometry(0.1, 24, 16), pelo({ color: 0x737a8b }), 0, -0.08, 0.22);
-  muso.scale.set(1.15, 0.75, 0.7);
-  const naso = pezzo(new THREE.SphereGeometry(0.032, 16, 10), new THREE.MeshPhysicalMaterial({ color: 0x4b4853, roughness: 0.3, clearcoat: 0.6 }), 0, -0.04, 0.285);
-  naso.scale.set(1.3, 0.8, 0.8);
-  testa.add(muso, naso);
-
-  // Occhi azzurri con pupilla grande e riflesso: è questo che lo rende Frankie.
-  const occhi = [];
+  texTesta.premultiplyAlpha = false;
+  const cranio = aggiungi(
+    sferaPelosa({ raggio: 1, scala: SCALA_TESTA.toArray(), map: texTesta, pelo: 0.035, gravita: 0.006, seg: [64, 48], cella: 0.0055 }),
+    testa
+  );
+  // Guance soffici e cuscinetti dei baffi.
   [-1, 1].forEach((v) => {
+    aggiungi(sferaPelosa({ raggio: 1, scala: [0.1, 0.085, 0.1], pos: [v * 0.13, -0.08, 0.03], map: texPelo(["#dcd5cb", "#b9b6b5"]), pelo: 0.045, gravita: 0.015, seg: [32, 24] }), testa);
+    aggiungi(sferaPelosa({ raggio: 1, scala: [0.036, 0.03, 0.032], pos: [v * 0.036, -0.088, 0.17], map: texPelo(["#8f919c", "#a3a3ab"]), pelo: 0.016, seg: [24, 16], cella: 0.004 }), testa);
+  });
+  aggiungi(sferaPelosa({ raggio: 1, scala: [0.04, 0.03, 0.035], pos: [0, -0.13, 0.165], map: texPelo(["#9a9aa3", "#c8c4c0"]), pelo: 0.008, seg: [24, 16], cella: 0.004 }), testa);
+
+  // Naso grigio scuro, lucido.
+  const naso = pezzo(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0x55515c, roughness: 0.45, clearcoat: 0.5 }), 0, -0.045, 0.205);
+  naso.scale.set(0.027, 0.018, 0.016);
+  testa.add(naso);
+
+  // Occhi: iride disegnata sotto una cornea trasparente che riflette la luce.
+  const occhi = [];
+  dirOcchi.forEach((d) => {
     const occhio = new THREE.Group();
-    occhio.position.set(v * 0.115, 0.03, 0.245);
-    occhio.rotation.y = v * 0.35;
-    const iride = pezzo(new THREE.SphereGeometry(0.068, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0x8fc3ec, roughness: 0.15, clearcoat: 1 }));
-    iride.scale.z = 0.55;
-    const pupilla = pezzo(new THREE.SphereGeometry(0.04, 20, 14), new THREE.MeshPhysicalMaterial({ color: 0x1a0d14, roughness: 0.1, clearcoat: 1 }), 0, 0, 0.022);
-    pupilla.scale.set(1, 1.05, 0.5);
-    const luce = pezzo(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.018, 0.022, 0.05);
-    occhio.add(iride, pupilla, luce);
+    occhio.position.copy(d).multiply(SCALA_TESTA).multiplyScalar(0.93);
+    const guardo = new THREE.Vector3(d.x * 0.6, d.y * 0.3, 1);
+    occhio.rotation.set(-Math.atan2(guardo.y, Math.hypot(guardo.x, guardo.z)), Math.atan2(guardo.x, guardo.z), 0, "YXZ");
+    const bulbo = pezzo(new THREE.SphereGeometry(0.046, 32, 24), new THREE.MeshStandardMaterial({ map: texIride, roughness: 0.4, emissive: 0x2a4a70, emissiveIntensity: 0.25 }));
+    bulbo.rotation.y = -Math.PI / 2; // porta il centro della texture davanti
+    bulbo.scale.set(1, 0.92, 0.75);
+    const cornea = pezzo(
+      new THREE.SphereGeometry(0.048, 32, 24),
+      new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.12, depthWrite: false }),
+      0,
+      0,
+      0.004
+    );
+    cornea.scale.set(1, 0.92, 0.78);
+    occhio.add(bulbo, cornea);
     testa.add(occhio);
     occhi.push(occhio);
+  });
 
-    // Orecchie grigie con l'interno più chiaro.
+  // Orecchie grigie, larghe alla base, con ciuffi chiari all'interno.
+  const orecchie = [];
+  [-1, 1].forEach((v) => {
     const orecchio = new THREE.Group();
-    orecchio.position.set(v * 0.2, 0.22, -0.02);
-    orecchio.rotation.set(-0.1, 0, -v * 0.5);
-    const fuori = pezzo(new THREE.ConeGeometry(0.11, 0.2, 20), grigio, 0, 0.08, 0);
-    fuori.scale.z = 0.55;
-    const dentro = pezzo(new THREE.ConeGeometry(0.07, 0.14, 16), pelo({ color: 0xcdb9b6 }), 0, 0.06, 0.03);
-    dentro.scale.z = 0.4;
-    orecchio.add(fuori, dentro);
+    orecchio.position.set(v * 0.145, 0.145, -0.01);
+    orecchio.rotation.set(-0.15, v * -0.35, v * -0.42);
+    const cono = new THREE.ConeGeometry(1, 1, 32, 8, true);
+    const matFuori = materialePelo({ map: texPelo(["#6f7280", "#80838f"]), lunghezza: 0.012 / 0.07, densita: [(2 * Math.PI * 0.07) / 0.005, 0.12 / 0.005] });
+    aggiungi(partePelosa(cono, matFuori, { pos: [0, 0.055, 0], scala: [0.075, 0.12, 0.035] }), orecchio);
+    const dentro = pezzo(new THREE.ConeGeometry(1, 1, 24), new THREE.MeshStandardMaterial({ color: 0xc8b2ae, roughness: 0.8 }), 0, 0.045, 0.012);
+    dentro.scale.set(0.055, 0.095, 0.02);
+    orecchio.add(dentro);
+    const matCiuffo = materialePelo({ map: bianco, lunghezza: 0.6, densita: [50, 20], gravita: -0.2 });
+    aggiungi(partePelosa(new THREE.SphereGeometry(1, 16, 12), matCiuffo, { pos: [0, 0.02, 0.02], scala: [0.03, 0.03, 0.015] }), orecchio);
     testa.add(orecchio);
+    orecchie.push(orecchio);
+  });
 
-    // Baffi.
-    for (let k = 0; k < 3; k++) {
-      const baffo = pezzo(new THREE.CylinderGeometry(0.003, 0.002, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
-      baffo.position.set(v * 0.2, -0.08 + (k - 1) * 0.025, 0.22);
-      baffo.rotation.set(0, v * 0.3, v * (Math.PI / 2 + (k - 1) * 0.15));
-      testa.add(baffo);
+  // Baffi lunghi e sottili, leggermente curvi.
+  const matBaffi = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+  [-1, 1].forEach((v) => {
+    for (let k = 0; k < 5; k++) {
+      const y0 = -0.07 - k * 0.008;
+      const a = (k - 2) * 0.12;
+      const curva = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(v * 0.05, y0 - 0.01, 0.2),
+        new THREE.Vector3(v * 0.18, y0 + a * 0.15, 0.22),
+        new THREE.Vector3(v * 0.32, y0 - 0.04 + a * 0.5, 0.16)
+      );
+      testa.add(new THREE.Mesh(new THREE.TubeGeometry(curva, 12, 0.0012, 4), matBaffi));
     }
   });
-  testa.userData.orecchie = testa.children.filter((c) => c.children.length === 2 && c.children[0].geometry?.type === "ConeGeometry");
-
-  // Coda soffice fatta di palline che ondeggiano una dopo l'altra.
-  const coda = [];
-  const NCODA = 22;
-  for (let i = 0; i < NCODA; i++) {
-    const p = i / (NCODA - 1);
-    const pallina = pezzo(new THREE.SphereGeometry(0.09 - p * 0.02, 16, 12), p > 0.6 ? grigio : pelo({ color: 0xa3a6b0 }));
-    gatto.add(pallina);
-    coda.push(pallina);
-  }
 
   let attivoFino = 0;
   let prossimoBattito = 2;
@@ -1138,21 +1305,18 @@ function oggGatto() {
   g.userData.oscilla = true; // guarda verso chi apre il regalo invece di girare
   g.userData.anima = (t) => {
     const attivo = performance.now() / 1000 < attivoFino;
-    // Coda: parte dietro e si avvolge sul fianco destro.
-    coda.forEach((c, i) => {
-      const p = i / (NCODA - 1);
-      const onda = Math.sin(t * (attivo ? 6 : 2.2) - p * 3) * 0.12 * p;
-      const a = -Math.PI / 2 - p * 1.9 + onda;
-      const r = 0.36 + p * 0.06;
-      c.position.set(Math.cos(a) * -r, -0.55 + p * 0.05 + Math.sin(p * Math.PI) * 0.05, Math.sin(a) * -r * 0.95);
-    });
-    // Testa inclinata che ondeggia, e si alza quando miagola.
-    testa.rotation.z = THREE.MathUtils.lerp(testa.rotation.z, 0.16 + Math.sin(t * 0.9) * 0.06, 0.08);
-    testa.rotation.x = THREE.MathUtils.lerp(testa.rotation.x, attivo ? -0.3 : Math.sin(t * 0.6) * 0.05, 0.1);
-    testa.userData.orecchie.forEach((o, i) => (o.rotation.x = -0.1 + (attivo ? -0.25 : 0) + Math.max(0, Math.sin(t * 5 + i)) ** 20 * 0.3));
+    materialiPelo.forEach((m) => (m.userData.uni.uTempo.value = t * (attivo ? 2.5 : 1)));
+    // Respiro.
+    const respiro = 1 + Math.sin(t * 2.4) * 0.015;
+    busto.scale.set(0.28 * respiro, 0.36, 0.3 * respiro);
+    // La testa ondeggia piano, e si alza quando miagola.
+    testa.rotation.z = THREE.MathUtils.lerp(testa.rotation.z, 0.14 + Math.sin(t * 0.7) * 0.05, 0.06);
+    testa.rotation.x = THREE.MathUtils.lerp(testa.rotation.x, attivo ? -0.32 : Math.sin(t * 0.5) * 0.04, 0.1);
+    testa.rotation.y = THREE.MathUtils.lerp(testa.rotation.y, Math.sin(t * 0.33) * 0.15, 0.05);
+    orecchie.forEach((o, i) => (o.rotation.x = -0.15 + (attivo ? -0.2 : 0) + Math.max(0, Math.sin(t * 4 + i * 2)) ** 30 * 0.35));
     // Battito di ciglia ogni tanto.
-    if (t > prossimoBattito + 0.16) prossimoBattito = t + 2 + Math.random() * 3;
-    const chiuso = t > prossimoBattito ? 0.12 : 1;
+    if (t > prossimoBattito + 0.16) prossimoBattito = t + 2.5 + Math.random() * 3;
+    const chiuso = t > prossimoBattito ? 0.08 : 1;
     occhi.forEach((o) => (o.scale.y = THREE.MathUtils.lerp(o.scale.y, chiuso, 0.5)));
   };
   return g;
@@ -1323,7 +1487,405 @@ function oggTelefono() {
   return g;
 }
 
-const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggGatto, telefono: oggTelefono };
+// La moka di Paolo, modellata sulle proporzioni di una moka classica da 3 tazze:
+// caldaia e raccoglitore ottagonali torniti, vita filettata, coperchio a cupola,
+// beccuccio a punta, manico in bachelite, valvola in ottone e alluminio spazzolato.
+// Quando parte la suspense fa il rituale di Paolo: sguardi sospettosi, pausa, inchino.
+const texAlluminio = texCanvas(512, 512, (x, w, h) => {
+  x.fillStyle = "#d9dbde";
+  x.fillRect(0, 0, w, h);
+  // Spazzolatura orizzontale, cioè intorno alla moka.
+  for (let i = 0; i < 1400; i++) {
+    const y = Math.random() * h;
+    x.strokeStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.18)" : "rgba(90,95,105,0.12)";
+    x.lineWidth = Math.random() * 1.2 + 0.3;
+    x.beginPath();
+    x.moveTo(Math.random() * w, y);
+    x.lineTo(Math.random() * w, y + (Math.random() - 0.5) * 2);
+    x.stroke();
+  }
+  // Base scurita dal fuoco.
+  const fuoco = x.createLinearGradient(0, h, 0, h * 0.9);
+  fuoco.addColorStop(0, "rgba(70,50,35,0.4)");
+  fuoco.addColorStop(0.4, "rgba(110,90,70,0.12)");
+  fuoco.addColorStop(1, "rgba(110,90,70,0)");
+  x.fillStyle = fuoco;
+  x.fillRect(0, 0, w, h);
+});
+const texSpazzolato = texCanvas(512, 512, (x, w, h) => {
+  x.fillStyle = "#6a6a6a";
+  x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2000; i++) {
+    const y = Math.random() * h;
+    const c = 80 + Math.random() * 90;
+    x.strokeStyle = `rgba(${c},${c},${c},0.5)`;
+    x.lineWidth = Math.random() + 0.3;
+    x.beginPath();
+    x.moveTo(Math.random() * w, y);
+    x.lineTo(Math.random() * w, y);
+    x.stroke();
+  }
+});
+texSpazzolato.colorSpace = THREE.NoColorSpace;
+
+function oggMoka() {
+  const g = new THREE.Group();
+  const moka = new THREE.Group();
+  moka.scale.setScalar(1.1);
+  g.add(moka);
+  const corpo = new THREE.Group();
+  corpo.position.y = -0.52;
+  moka.add(corpo);
+
+  const alluminio = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: texAlluminio,
+    roughnessMap: texSpazzolato,
+    metalness: 0.7,
+    roughness: 0.36,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.3,
+    flatShading: true,
+    side: THREE.DoubleSide,
+  });
+  const bachelite = new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  const ottone = new THREE.MeshPhysicalMaterial({ color: 0xd2a85a, metalness: 1, roughness: 0.3 });
+  const tornito = (punti, mat, lati = 8) =>
+    new THREE.Mesh(new THREE.LatheGeometry(punti.map(([r, y]) => new THREE.Vector2(r, y)), lati, Math.PI / 8), mat);
+
+  // Caldaia (si stringe verso l'alto), vita filettata, raccoglitore (si allarga), bordo.
+  corpo.add(
+    tornito(
+      [
+        [0, 0], [0.25, 0], [0.266, 0.006], [0.274, 0.022], [0.272, 0.04], [0.262, 0.12], [0.246, 0.24],
+        [0.228, 0.34], [0.214, 0.395], [0.206, 0.41], [0.212, 0.414], [0.216, 0.42], [0.216, 0.428],
+        [0.212, 0.432], [0.216, 0.436], [0.216, 0.444], [0.212, 0.448], [0.216, 0.452], [0.216, 0.462],
+        [0.206, 0.468], [0.198, 0.472], [0.2, 0.49], [0.208, 0.54], [0.22, 0.62], [0.234, 0.71],
+        [0.248, 0.8], [0.258, 0.865], [0.262, 0.885], [0.27, 0.89], [0.273, 0.898], [0.27, 0.905],
+      ],
+      alluminio
+    )
+  );
+  // Coperchio a cupola schiacciata e pomello nero.
+  const coperchio = new THREE.Group();
+  coperchio.add(
+    tornito([[0.27, 0.905], [0.274, 0.912], [0.268, 0.922], [0.235, 0.94], [0.18, 0.958], [0.11, 0.972], [0.05, 0.978], [0, 0.979]], alluminio)
+  );
+  coperchio.add(tornito([[0, 0.975], [0.034, 0.975], [0.042, 0.985], [0.044, 1.0], [0.038, 1.022], [0.022, 1.032], [0, 1.034]], bachelite, 24));
+  corpo.add(coperchio);
+
+  // Beccuccio a punta sul davanti, leggermente rivolto in su.
+  const becco = new THREE.Shape();
+  becco.moveTo(-0.115, 0);
+  becco.quadraticCurveTo(-0.03, -0.06, 0, -0.15);
+  becco.quadraticCurveTo(0.03, -0.06, 0.115, 0);
+  becco.closePath();
+  const beccuccio = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(becco, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 3, curveSegments: 12 }),
+    alluminio
+  );
+  beccuccio.rotation.x = -Math.PI / 2 + 0.14;
+  beccuccio.position.set(0, 0.85, 0.215);
+  corpo.add(beccuccio);
+
+  // Manico in bachelite: sagoma laterale con il foro, estrusa e smussata.
+  const manico = new THREE.Shape();
+  manico.moveTo(0, 0.53);
+  manico.lineTo(0.02, 0.87);
+  manico.quadraticCurveTo(0.03, 0.915, 0.09, 0.915);
+  manico.lineTo(0.2, 0.9);
+  manico.quadraticCurveTo(0.255, 0.89, 0.25, 0.83);
+  manico.lineTo(0.215, 0.53);
+  manico.quadraticCurveTo(0.205, 0.47, 0.15, 0.48);
+  manico.lineTo(0.05, 0.5);
+  manico.quadraticCurveTo(0.005, 0.505, 0, 0.53);
+  const foro = new THREE.Path();
+  foro.moveTo(0.07, 0.57);
+  foro.lineTo(0.15, 0.56);
+  foro.quadraticCurveTo(0.165, 0.56, 0.168, 0.58);
+  foro.lineTo(0.185, 0.8);
+  foro.quadraticCurveTo(0.186, 0.825, 0.16, 0.826);
+  foro.lineTo(0.09, 0.83);
+  foro.quadraticCurveTo(0.075, 0.83, 0.074, 0.81);
+  foro.lineTo(0.07, 0.57);
+  manico.holes.push(foro);
+  const maniglia = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(manico, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 5, curveSegments: 16 }),
+    bachelite
+  );
+  maniglia.rotation.y = Math.PI / 2;
+  maniglia.position.set(-0.025, 0, -0.205);
+  corpo.add(maniglia);
+  // Cerniera del coperchio sopra il manico.
+  const cerniera = pezzo(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 16), alluminio, 0, 0.912, -0.262);
+  cerniera.rotation.z = Math.PI / 2;
+  corpo.add(cerniera);
+
+  // Valvola di sicurezza in ottone sul fianco della caldaia.
+  const valvola = new THREE.Group();
+  valvola.position.set(0.232, 0.24, 0);
+  valvola.rotation.z = -Math.PI / 2;
+  valvola.add(pezzo(new THREE.CylinderGeometry(0.03, 0.03, 0.018, 6), ottone, 0, 0.01, 0));
+  valvola.add(pezzo(new THREE.CylinderGeometry(0.016, 0.02, 0.022, 20), ottone, 0, 0.03, 0));
+  valvola.add(pezzo(new THREE.SphereGeometry(0.009, 12, 8), ottone, 0, 0.044, 0));
+  valvola.rotation.y = Math.PI / 8; // sulla faccia piatta
+  const supporto = new THREE.Group();
+  supporto.rotation.y = -Math.PI / 8 + Math.PI / 8;
+  supporto.add(valvola);
+  corpo.add(supporto);
+
+  // Il quadretto dietro la moka: Paolo che fa la mossa, in loop.
+  const video = document.createElement("video");
+  video.src = "img/kaffe.mp4";
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.setAttribute("playsinline", "");
+  video.play().catch(() => {});
+  const texVideo = new THREE.VideoTexture(video);
+  texVideo.colorSpace = THREE.SRGBColorSpace;
+  const quadro = new THREE.Group();
+  quadro.position.set(0.82, 0.08, -0.15);
+  quadro.rotation.set(-0.06, -0.35, 0);
+  const LQ = 0.72; // lato della foto
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(LQ, LQ), new THREE.MeshBasicMaterial({ map: texVideo, color: 0xdddddd, toneMapped: false }));
+  tela.position.z = 0.012;
+  const passe = pezzo(new THREE.BoxGeometry(LQ + 0.1, LQ + 0.1, 0.02), new THREE.MeshStandardMaterial({ color: 0xf1e8d6, roughness: 0.9 }));
+  quadro.add(passe, tela);
+  // Cornice dorata a listelli smussati.
+  const cornice = new THREE.MeshPhysicalMaterial({ color: 0xc9a14f, metalness: 1, roughness: 0.32, clearcoat: 0.6 });
+  const LC = LQ + 0.1;
+  [[0, LC / 2, LC + 0.12, 0.06], [0, -LC / 2, LC + 0.12, 0.06], [LC / 2, 0, 0.06, LC], [-LC / 2, 0, 0.06, LC]].forEach(([x, y, w, h]) => {
+    const listello = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), cornice);
+    listello.position.set(x, y, 0.015);
+    quadro.add(listello);
+    const filetto = new THREE.Mesh(new THREE.BoxGeometry(w > h ? w - 0.06 : 0.012, h > w ? h - 0.06 : 0.012, 0.012), MAT.oro);
+    filetto.position.set(x * 0.9, y * 0.9, 0.042);
+    quadro.add(filetto);
+  });
+  // Piedino dietro, come una cornice da appoggio.
+  const piede = pezzo(new THREE.BoxGeometry(0.07, 0.7, 0.02), cornice, 0, -0.2, -0.16);
+  piede.rotation.x = 0.45;
+  quadro.add(piede);
+  g.add(quadro);
+
+  // Vapore che esce dal beccuccio.
+  const NVAP = 70;
+  const semi = Array.from({ length: NVAP }, () => ({ fase: Math.random(), vel: 0.45 + Math.random() * 0.4, dx: (Math.random() - 0.5) * 0.25, dz: Math.random() * 0.12 }));
+  const posVap = new Float32Array(NVAP * 3);
+  const colVap = new Float32Array(NVAP * 4);
+  const geoVap = new THREE.BufferGeometry();
+  geoVap.setAttribute("position", new THREE.BufferAttribute(posVap, 3));
+  geoVap.setAttribute("color", new THREE.BufferAttribute(colVap, 4));
+  const vapore = new THREE.Points(
+    geoVap,
+    new THREE.PointsMaterial({ size: 0.3, map: texPunto, vertexColors: true, transparent: true, depthWrite: false, premultipliedAlpha: true })
+  );
+  vapore.frustumCulled = false;
+  corpo.add(vapore);
+
+  let inizio = -99;
+  g.userData.attiva = () => (inizio = performance.now() / 1000);
+  g.userData.oscilla = true;
+  g.userData.anima = (t) => {
+    const p = performance.now() / 1000 - inizio;
+    // Il rituale (vedi SUSPENSE_CAFFE): sguardi a destra e a sinistra, pausa, inchino.
+    // A riposo resta quasi di profilo, così si vedono beccuccio e manico.
+    let giro = 1.25 + Math.sin(t * 0.8) * 0.12;
+    let inchino = 0;
+    if (p < SUSPENSE_CAFFE) {
+      const sguardi = [2.0, 0.5, 1.8, 1.25];
+      const k = Math.min(Math.floor(p / 0.6), sguardi.length - 1);
+      giro = sguardi[k];
+      inchino = k === 3 ? -0.12 : 0;
+    } else if (p < SUSPENSE_CAFFE + 1.2) {
+      inchino = 0.5 * Math.sin(Math.PI * Math.min((p - SUSPENSE_CAFFE) / 1.2, 1));
+    }
+    moka.rotation.y = THREE.MathUtils.damp(moka.rotation.y, giro, 9, 1 / 60);
+    moka.rotation.x = THREE.MathUtils.damp(moka.rotation.x, inchino, 7, 1 / 60);
+    // Il coperchio si solleva un attimo con lo sbuffo.
+    coperchio.position.y = p > SUSPENSE_CAFFE && p < SUSPENSE_CAFFE + 0.5 ? Math.sin(((p - SUSPENSE_CAFFE) / 0.5) * Math.PI * 3) ** 2 * 0.015 : 0;
+    // Vapore: un filo sottile sempre, uno sbuffo grande dopo "Kaffehh?".
+    const sbuffo = p > SUSPENSE_CAFFE && p < SUSPENSE_CAFFE + 3 ? 1 - (p - SUSPENSE_CAFFE) / 3 : 0;
+    const forza = 0.1 + sbuffo * 0.6;
+    semi.forEach((q, i) => {
+      const f = (t * q.vel + q.fase) % 1;
+      posVap[i * 3] = q.dx * f + Math.sin(t * 2 + i) * 0.02 * f;
+      posVap[i * 3 + 1] = 0.9 + f * (0.55 + sbuffo * 0.6);
+      posVap[i * 3 + 2] = 0.34 + q.dz * f;
+      colVap[i * 4] = colVap[i * 4 + 1] = colVap[i * 4 + 2] = 1;
+      colVap[i * 4 + 3] = forza * Math.sin(Math.PI * f);
+    });
+    geoVap.attributes.position.needsUpdate = true;
+    geoVap.attributes.color.needsUpdate = true;
+    vapore.material.size = 0.3 * g.matrixWorld.getMaxScaleOnAxis();
+  };
+  return g;
+}
+
+// La tromba di Louis Armstrong: canneggio in ottone lucido, tre pistoni con
+// i bottoni in madreperla, bocchino e campana. Quando il brano suona, i pistoni si muovono.
+function oggTromba() {
+  const g = new THREE.Group();
+  const tromba = new THREE.Group();
+  tromba.scale.setScalar(0.95);
+  tromba.rotation.z = 0.12;
+  g.add(tromba);
+  const ottone = new THREE.MeshPhysicalMaterial({ color: 0xe9bb5c, metalness: 1, roughness: 0.17, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
+  const perla = new THREE.MeshPhysicalMaterial({ color: 0xf6efe4, roughness: 0.18, clearcoat: 1, sheen: 1, sheenColor: 0xffe6f0 });
+  const R = 0.018;
+  const tubo = (punti, r = R) =>
+    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punti.map(([x, y, z = 0]) => new THREE.Vector3(x, y, z)), false, "centripetal"), 96, r, 16), ottone);
+  const tornito = (punti, mat, lati = 48) => new THREE.Mesh(new THREE.LatheGeometry(punti.map(([r, y]) => new THREE.Vector2(r, y)), lati), mat);
+
+  // Canna principale: dal bocchino in avanti, curva davanti e torna ai pistoni.
+  tromba.add(tubo([[-0.6, 0.12], [-0.1, 0.12], [0.25, 0.12], [0.3, 0.105], [0.31, 0.085], [0.3, 0.065], [0.25, 0.05], [0.03, 0.05]]));
+  // Dai pistoni indietro, curva dietro e torna in avanti sotto, fino alla campana.
+  tromba.add(tubo([[-0.19, 0.0], [-0.36, 0.0], [-0.415, -0.015], [-0.43, -0.04], [-0.415, -0.065], [-0.36, -0.08], [-0.1, -0.08], [0.06, -0.08]]));
+  // Piccole curve delle pompe sotto i pistoni.
+  tromba.add(tubo([[-0.16, -0.05], [-0.16, -0.1], [-0.14, -0.125], [-0.1, -0.125], [-0.08, -0.1], [-0.08, -0.05]], 0.012));
+  tromba.add(tubo([[0.0, -0.05], [0.0, -0.13], [0.03, -0.16], [0.1, -0.16], [0.13, -0.13], [0.13, -0.1]], 0.012));
+
+  // Campana: profilo a tromba esponenziale con il bordo arrotolato.
+  const campana = tornito(
+    [[R, 0], [0.021, 0.15], [0.025, 0.27], [0.032, 0.36], [0.044, 0.42], [0.062, 0.47], [0.09, 0.505], [0.125, 0.53], [0.155, 0.543], [0.172, 0.548], [0.178, 0.553], [0.175, 0.557], [0.168, 0.556]],
+    ottone
+  );
+  campana.rotation.z = -Math.PI / 2;
+  campana.position.set(0.06, -0.08, 0);
+  tromba.add(campana);
+
+  // Bocchino.
+  const bocchino = tornito([[0.011, 0], [0.013, 0.05], [0.016, 0.07], [0.026, 0.083], [0.03, 0.09], [0.027, 0.093], [0.02, 0.088]], ottone, 32);
+  bocchino.rotation.z = Math.PI / 2;
+  bocchino.position.set(-0.6, 0.12, 0);
+  tromba.add(bocchino);
+
+  // Tre pistoni: cilindro, cappellotti, stelo e bottone in madreperla.
+  const pistoni = [-0.16, -0.08, 0.0].map((x) => {
+    tromba.add(pezzo(new THREE.CylinderGeometry(0.027, 0.027, 0.2, 32), ottone, x, 0.06, 0));
+    tromba.add(pezzo(new THREE.CylinderGeometry(0.031, 0.031, 0.022, 32), ottone, x, 0.17, 0));
+    tromba.add(pezzo(new THREE.CylinderGeometry(0.031, 0.028, 0.03, 32), ottone, x, -0.055, 0));
+    const pistone = new THREE.Group();
+    pistone.position.set(x, 0.18, 0);
+    pistone.add(pezzo(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 12), ottone, 0, 0.025, 0));
+    pistone.add(pezzo(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 32), ottone, 0, 0.052, 0));
+    pistone.add(pezzo(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 32), perla, 0, 0.061, 0));
+    tromba.add(pistone);
+    return pistone;
+  });
+  // Tiranti tra le canne.
+  [[-0.4, 0.06, 0.2], [0.18, -0.015, 0.13]].forEach(([x, y, h]) => tromba.add(pezzo(new THREE.CylinderGeometry(0.006, 0.006, h, 8), ottone, x, y, 0)));
+  // Anello per il mignolo sulla canna principale.
+  const anello = pezzo(new THREE.TorusGeometry(0.018, 0.004, 8, 24), ottone, 0.06, 0.15, 0);
+  tromba.add(anello);
+
+  let attivoFino = 0;
+  g.userData.attiva = (secondi) => (attivoFino = performance.now() / 1000 + secondi);
+  g.userData.oscilla = true;
+  g.userData.anima = (t) => {
+    const attivo = performance.now() / 1000 < attivoFino;
+    // Pistoni: a riposo uno ogni tanto, quando suona come se qualcuno la stesse suonando.
+    pistoni.forEach((p, i) => {
+      const onda = attivo ? Math.sin(t * 9 + i * 2.1) + Math.sin(t * 5.3 + i) : Math.sin(t * 1.3 + i * 2) * 2 - 1.2;
+      p.position.y = 0.18 - (onda > 0.6 ? 0.025 : 0);
+    });
+    tromba.rotation.x = Math.sin(t * 0.7) * 0.15;
+    tromba.position.y = attivo ? Math.sin(t * 4.5) * 0.015 : 0;
+  };
+  return g;
+}
+
+// Bella Teo, la canzone scritta da Paolo: un disco d'oro con la sua etichetta.
+// Gira piano a riposo e a 33 giri quando la canzone suona.
+const texSolchiOro = texCanvas(1024, 1024, (x, w) => {
+  const c = w / 2;
+  x.fillStyle = "#c9a04c";
+  x.fillRect(0, 0, w, w);
+  for (let r = 150; r < 500; r += 2.2) {
+    x.strokeStyle = `rgba(${r % 11 < 5 ? "255,240,200" : "90,60,15"},${0.12 + (r % 37 < 3 ? 0.2 : 0)})`;
+    x.lineWidth = 1;
+    x.beginPath();
+    x.arc(c, c, r, 0, Math.PI * 2);
+    x.stroke();
+  }
+  // Pause tra le tracce.
+  [250, 340, 430].forEach((r) => {
+    x.strokeStyle = "rgba(255,245,215,0.5)";
+    x.lineWidth = 4;
+    x.beginPath();
+    x.arc(c, c, r, 0, Math.PI * 2);
+    x.stroke();
+  });
+});
+const texEtichetta = texCanvas(512, 512, (x, w) => {
+  const c = w / 2;
+  x.fillStyle = "#0f0f14";
+  x.fillRect(0, 0, w, w);
+  const gr = x.createRadialGradient(c, c, 20, c, c, 256);
+  gr.addColorStop(0, "#a31a2c");
+  gr.addColorStop(1, "#6e0f1c");
+  x.fillStyle = gr;
+  x.beginPath();
+  x.arc(c, c, 256, 0, Math.PI * 2);
+  x.fill();
+  x.strokeStyle = "#e2bd6b";
+  x.lineWidth = 4;
+  x.beginPath();
+  x.arc(c, c, 236, 0, Math.PI * 2);
+  x.stroke();
+  x.fillStyle = "#f3dca5";
+  x.textAlign = "center";
+  x.font = "italic 600 64px 'Playfair Display', Georgia, serif";
+  x.fillText("Bella Teo", c, 168);
+  x.font = "500 26px Inter, system-ui, sans-serif";
+  x.fillText("P A O L O", c, 392);
+  x.font = "400 20px Inter, system-ui, sans-serif";
+  x.fillStyle = "rgba(243,220,165,0.75)";
+  x.fillText("Lato A  ·  33 giri", c, 430);
+  x.fillStyle = "#0f0f14";
+  x.beginPath();
+  x.arc(c, c, 14, 0, Math.PI * 2);
+  x.fill();
+});
+
+function oggDiscoOro() {
+  const g = new THREE.Group();
+  const disco = new THREE.Group();
+  disco.rotation.x = Math.PI / 2 - 0.15; // in piedi, rivolto verso chi guarda
+  g.add(disco);
+  const R = 0.55;
+  const oro = new THREE.MeshPhysicalMaterial({ map: texSolchiOro, metalness: 0.85, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, color: 0xffffff, emissive: 0xffffff, emissiveMap: texSolchiOro, emissiveIntensity: 0.35 });
+  const bordo = new THREE.MeshPhysicalMaterial({ color: 0xd9ad55, metalness: 1, roughness: 0.25 });
+  // Facce con i solchi, bordo liscio.
+  disco.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.018, 96), [bordo, oro, oro]));
+  const etichetta = new THREE.MeshStandardMaterial({ map: texEtichetta, roughness: 0.7 });
+  [1, -1].forEach((v) => {
+    const e = pezzo(new THREE.CircleGeometry(0.19, 64), etichetta, 0, v * 0.0095, 0);
+    e.rotation.x = -v * Math.PI / 2;
+    // La scritta va letta dritta da davanti.
+    e.rotation.z = v > 0 ? Math.PI : 0;
+    disco.add(e);
+  });
+  disco.add(pezzo(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 16), MAT.argento));
+
+  let attivoFino = 0;
+  let angolo = 0;
+  let ultimo = 0;
+  g.userData.attiva = (secondi) => (attivoFino = performance.now() / 1000 + secondi);
+  g.userData.oscilla = true;
+  g.userData.anima = (t) => {
+    const dt = Math.min(t - ultimo, 0.1);
+    ultimo = t;
+    const attivo = performance.now() / 1000 < attivoFino;
+    angolo += dt * (attivo ? 3.5 : 0.4); // 33 giri al minuto sono circa 3.5 rad/s
+    disco.rotation.y = angolo;
+    disco.position.y = Math.sin(t * 1.2) * 0.03;
+  };
+  return g;
+}
+
+const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggGatto, telefono: oggTelefono, moka: oggMoka, tromba: oggTromba, disco: oggDiscoOro };
 
 // Miagolio sintetico: due oscillatori che salgono e scendono dentro filtri a "vocale" (i-a-o).
 function suonoMiao(quando = 0, durata = 0.75, alto = 1) {
@@ -1473,6 +2035,103 @@ function accendiPhon(reg, durata = 3.4) {
   reg?.userData.oggetto.userData.soffia?.(durata + 0.9);
 }
 
+// "Kaffehh?": rullo di tamburi che cresce, poi la domanda, poi la moka che gorgoglia.
+const SUSPENSE_CAFFE = 2.4;
+
+function rulloTamburi(durata) {
+  if (!actx) return;
+  const t0 = actx.currentTime;
+  const len = actx.sampleRate * 0.08;
+  const buf = actx.createBuffer(1, len, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+  let t = 0;
+  while (t < durata) {
+    const k = t / durata;
+    const colpo = actx.createBufferSource();
+    colpo.buffer = buf;
+    const filtro = actx.createBiquadFilter();
+    filtro.type = "bandpass";
+    filtro.frequency.value = 900 + Math.random() * 300;
+    const gn = actx.createGain();
+    gn.gain.value = 0.08 + k * k * 0.5;
+    colpo.connect(filtro).connect(gn).connect(master);
+    colpo.start(t0 + t);
+    t += 0.09 - k * 0.055; // accelera verso la fine
+  }
+  // Colpo finale di piatto e cassa.
+  const fine = t0 + durata;
+  const cassa = actx.createOscillator();
+  cassa.frequency.setValueAtTime(140, fine);
+  cassa.frequency.exponentialRampToValueAtTime(45, fine + 0.3);
+  const gc = actx.createGain();
+  gc.gain.setValueAtTime(0.6, fine);
+  gc.gain.exponentialRampToValueAtTime(0.0001, fine + 0.5);
+  cassa.connect(gc).connect(master);
+  cassa.start(fine);
+  cassa.stop(fine + 0.5);
+}
+
+function gorgoglioMoka(quando) {
+  if (!actx) return;
+  const t0 = actx.currentTime + quando;
+  for (let i = 0; i < 26; i++) {
+    const t = t0 + i * 0.07 + Math.random() * 0.05;
+    const o = actx.createOscillator();
+    o.type = "sine";
+    const f = 260 + Math.random() * 500;
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 1.8, t + 0.06);
+    const gn = actx.createGain();
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.exponentialRampToValueAtTime(0.09 * (1 - i / 30), t + 0.01);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    o.connect(gn).connect(master);
+    o.start(t);
+    o.stop(t + 0.1);
+  }
+}
+
+// La voce: sintesi vocale del browser, meglio se tedesca, lenta e un po' teatrale.
+function diciKaffe() {
+  if (!("speechSynthesis" in window)) return;
+  const frase = new SpeechSynthesisUtterance("Kaffehh?");
+  const voci = speechSynthesis.getVoices();
+  const voce = voci.find((v) => v.lang?.startsWith("de")) || voci.find((v) => v.lang?.startsWith("it"));
+  if (voce) frase.voice = voce;
+  frase.lang = voce?.lang || "de-DE";
+  frase.rate = 0.7;
+  frase.pitch = 1.25;
+  frase.volume = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(frase);
+}
+
+let caffeInCorso = false;
+function momentoCaffe(reg) {
+  if (caffeInCorso) return;
+  caffeInCorso = true;
+  avviaAudio();
+  abbassaMusica(SUSPENSE_CAFFE + 3);
+  rulloTamburi(SUSPENSE_CAFFE);
+  reg?.userData.oggetto.userData.attiva?.();
+  const scritta = $("#kaffe");
+  scritta.hidden = false;
+  scritta.classList.remove("via", "rivela");
+  scritta.classList.add("suspense");
+  gsap.delayedCall(SUSPENSE_CAFFE, () => {
+    scritta.classList.remove("suspense");
+    scritta.classList.add("rivela");
+    diciKaffe();
+    gorgoglioMoka(0.6);
+  });
+  gsap.delayedCall(SUSPENSE_CAFFE + 2.4, () => scritta.classList.add("via"));
+  gsap.delayedCall(SUSPENSE_CAFFE + 3, () => {
+    scritta.hidden = true;
+    caffeInCorso = false;
+  });
+}
+
 // Il suono e l'animazione speciale di un regalo (phon, miagolio, notifica).
 const EFFETTI = {
   phon: { pulsante: "Accendi il phon", via: (reg) => accendiPhon(reg) },
@@ -1486,6 +2145,7 @@ const EFFETTI = {
       reg?.userData.oggetto.userData.attiva?.(1.8);
     },
   },
+  caffe: { pulsante: "È il momento?", via: (reg) => momentoCaffe(reg) },
   notifica: {
     pulsante: "Fallo squillare",
     via: (reg) => {
@@ -1878,7 +2538,7 @@ function programmaMusica() {
 }
 
 function avviaMusica() {
-  if (!musica.accesa || stato.melodia || !actx) return;
+  if (!musica.accesa || stato.melodia || stato.brano || !actx) return;
   preparaMusica();
   if (!musica.ferma) return;
   musica.ferma = false;
@@ -1969,6 +2629,10 @@ function compilaScheda(g) {
   const link = $("#s-link");
   link.hidden = !v.link;
   if (v.link) link.href = v.link;
+  link.textContent = v.youtube ? "Apri su YouTube" : "Ascolta";
+  // Brano da YouTube: il lettore si carica solo quando si preme "Ascolta qui".
+  if (stato.brano !== idBrano(v)) fermaBrano();
+  $("#s-ascolta").hidden = !idBrano(v) || stato.brano === idBrano(v);
   $("#s-melodia").hidden = g !== 24;
   const effetto = EFFETTI[v.suono];
   $("#s-phon").hidden = !effetto;
@@ -1984,6 +2648,13 @@ function compilaScheda(g) {
 
 function mostraScheda(g) {
   compilaScheda(g);
+  // Il brano parte da solo appena si apre il regalo.
+  const brano = idBrano(voce(g));
+  if (brano && stato.brano !== brano) {
+    avviaAudio();
+    suonaBrano(voce(g));
+    trovaRegalo(g)?.userData.oggetto.userData.attiva?.(600);
+  }
   scheda.classList.remove("visibile");
   void scheda.offsetWidth; // fa ripartire le animazioni del testo
   scheda.classList.add("visibile");
@@ -1991,9 +2662,57 @@ function mostraScheda(g) {
   document.body.classList.add("scheda-aperta");
 }
 
+// Il lettore del brano nella scheda (YouTube o file audio). Mentre suona, la musica 8 bit tace.
+const idBrano = (v) => v?.youtube || v?.audio || null;
+
+function suonaBrano(v) {
+  const box = $("#s-yt");
+  box.innerHTML = "";
+  box.classList.toggle("audio", !v.youtube);
+  if (v.youtube) {
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${v.youtube}?autoplay=1&rel=0`;
+    f.title = "Lettore YouTube";
+    f.allow = "autoplay; encrypted-media; picture-in-picture";
+    f.allowFullscreen = true;
+    box.appendChild(f);
+  } else {
+    const a = document.createElement("audio");
+    a.src = v.audio;
+    a.controls = true;
+    a.preload = "auto";
+    box.appendChild(a);
+    a.play().catch(() => {}); // se il browser blocca l'avvio, resta il tasto play
+    a.addEventListener("play", () => {
+      stato.brano = v.audio;
+      fermaMusica();
+      trovaRegalo(stato.aperto)?.userData.oggetto.userData.attiva?.(a.duration - a.currentTime || 600);
+    });
+    a.addEventListener("pause", () => trovaRegalo(stato.aperto)?.userData.oggetto.userData.attiva?.(0));
+    a.addEventListener("ended", () => {
+      stato.brano = false;
+      avviaMusica();
+    });
+  }
+  box.hidden = false;
+  $("#s-ascolta").hidden = true;
+  stato.brano = idBrano(v);
+  fermaMusica();
+}
+
+function fermaBrano() {
+  const box = $("#s-yt");
+  box.innerHTML = "";
+  box.hidden = true;
+  if (!stato.brano) return;
+  stato.brano = false;
+  avviaMusica();
+}
+
 function chiudiScheda() {
   if (stato.aperto === null) return;
   stato.aperto = null;
+  fermaBrano();
   scheda.classList.remove("visibile");
   scheda.setAttribute("aria-hidden", "true");
   document.body.classList.remove("scheda-aperta");
@@ -2572,6 +3291,12 @@ $("#s-nota").addEventListener("click", () => {
   avviaAudio();
   nota(m, 0, 2.6, 0.32);
   premiTasto(m, 0.4);
+});
+$("#s-ascolta").addEventListener("click", () => {
+  if (stato.aperto === null) return;
+  avviaAudio();
+  suonaBrano(voce(stato.aperto));
+  trovaRegalo(stato.aperto)?.userData.oggetto.userData.attiva?.(600);
 });
 $("#s-phon").addEventListener("click", () => {
   if (stato.aperto !== null) effettoSpeciale(stato.aperto, trovaRegalo(stato.aperto));

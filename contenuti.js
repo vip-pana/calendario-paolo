@@ -23,10 +23,11 @@ const CONTENUTI = [
   {
     giorno: 3,
     tipo: "paolo",
-    titolo: "La prima volta",
-    daCompletare: true,
+    titolo: "Bella Teo",
+    oggetto: "disco",
+    audio: "img/bella-teo.m4a",
     testo:
-      "Quanti anni aveva Paolo quando si è seduto per la prima volta a un pianoforte? Chi glielo ha fatto scoprire? Qual è stato il primo pezzo che ha imparato?",
+      "Questa non è la canzone di qualcun altro: l'ha scritta Paolo. Si chiama Bella Teo, e in un calendario pieno di musica non poteva mancare la sua. Disco d'oro, ovviamente.",
   },
   {
     giorno: 4,
@@ -52,10 +53,11 @@ const CONTENUTI = [
   {
     giorno: 7,
     tipo: "paolo",
-    titolo: "Il brano del cuore",
-    daCompletare: true,
+    titolo: "Il momento del caffè",
+    oggetto: "moka",
+    suono: "caffe",
     testo:
-      "Qual è il brano che Paolo suonerebbe sempre? Perché proprio quello? Se c'è una registrazione, mettila nel link.",
+      "In vacanza il caffè non si prende e basta: si annuncia. Paolo alza la mano ad artiglio, si guarda intorno con sospetto, fa una pausa lunghissima, abbassa la testa e finalmente lo dice. Questa moka ha imparato il rituale. Premi il pulsante e lasciale il tempo che serve.",
   },
   {
     giorno: 8,
@@ -99,10 +101,12 @@ const CONTENUTI = [
   {
     giorno: 13,
     tipo: "paolo",
-    titolo: "Il compositore preferito",
-    daCompletare: true,
+    titolo: "Down by the Riverside",
+    oggetto: "tromba",
+    youtube: "2ih3kVkk5_Q",
+    link: "https://www.youtube.com/watch?v=2ih3kVkk5_Q",
     testo:
-      "Chi è il compositore (o l'artista) preferito di Paolo? Cosa ne dice quando ne parla?",
+      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Louis Armstrong, con la sua tromba e la sua voce inconfondibile. Alza il volume e guarda la tromba nel pacco.",
   },
   {
     giorno: 14,

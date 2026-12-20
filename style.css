@@ -457,6 +457,10 @@ body.dentro .firma { opacity: 1; transform: none; }
   color: #f0a3aa;
   font-size: 0.8rem;
 }
+.s-yt { margin-top: 20px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid var(--bordo); background: #000; }
+.s-yt.audio { aspect-ratio: auto; background: transparent; border: 0; border-radius: 0; }
+.s-yt audio { display: block; width: 100%; color-scheme: dark; }
+.s-yt iframe { display: block; width: 100%; height: 100%; border: 0; }
 .s-azioni { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .pulsante {
   display: inline-flex;
@@ -638,4 +642,56 @@ body.dentro .firma { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   h1 em { animation: none; }
+}
+
+/* ---------- "Kaffehh?" ---------- */
+.kaffe {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.75));
+  animation: kaffeBuio 0.8s ease both;
+}
+.kaffe.via { animation: kaffeVia 0.6s ease both; }
+@keyframes kaffeBuio { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kaffeVia { to { opacity: 0; } }
+.kaffe-mano {
+  width: clamp(90px, 14vw, 150px);
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6));
+}
+/* La mano "ad artiglio" di Paolo: dita che si muovono piano, in attesa. */
+.kaffe-mano .contorno { stroke: #6b3a22; stroke-width: 20; fill: #6b3a22; }
+.kaffe-mano .pelle { stroke: #f2c9a8; stroke-width: 14; fill: #f2c9a8; }
+.kaffe-mano path.contorno, .kaffe-mano path.pelle { fill: none; }
+.kaffe.suspense .kaffe-mano { animation: artiglio 0.6s ease-in-out infinite alternate; }
+.kaffe.rivela .kaffe-mano { animation: artiglioFinale 0.5s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes artiglio {
+  from { transform: rotate(-8deg) scale(0.95); }
+  to { transform: rotate(8deg) scale(1); }
+}
+@keyframes artiglioFinale {
+  from { transform: rotate(-20deg) scale(0.8); }
+  to { transform: rotate(0deg) scale(1.15); }
+}
+.kaffe-testo {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(3rem, 11vw, 8rem);
+  color: #f7e3c0;
+  text-shadow: 0 0 40px rgba(255, 170, 80, 0.55), 0 8px 30px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+}
+.kaffe.rivela .kaffe-testo { animation: kaffeTesto 0.9s cubic-bezier(.2, 1.4, .3, 1) both; }
+@keyframes kaffeTesto {
+  0% { opacity: 0; transform: scale(0.3) rotate(-6deg); letter-spacing: -0.1em; }
+  60% { opacity: 1; transform: scale(1.12) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); letter-spacing: 0.02em; }
 }

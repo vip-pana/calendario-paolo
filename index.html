@@ -83,7 +83,9 @@
     <figure class="s-foto a" id="s-foto" hidden><img alt="" loading="lazy" /></figure>
     <p class="s-testo a" id="s-testo"></p>
     <p class="s-todo a" id="s-todo" hidden>Casella da completare: riscrivi il testo in contenuti.js</p>
+    <div class="s-yt a" id="s-yt" hidden></div>
     <div class="s-azioni a">
+      <button id="s-ascolta" class="pulsante" hidden>Ascolta qui</button>
       <button id="s-nota" class="pulsante secondario">Risuona la nota</button>
       <a id="s-link" class="pulsante" target="_blank" rel="noopener" hidden>Ascolta</a>
       <button id="s-melodia" class="pulsante" hidden>Suona la melodia</button>
@@ -91,6 +93,20 @@
       <button id="s-piaciuto" class="pulsante" hidden>Ti è piaciuto questo regalo?</button>
     </div>
   </aside>
+
+  <div id="kaffe" class="kaffe" hidden aria-live="assertive">
+    <svg class="kaffe-mano" viewBox="0 0 130 170" aria-hidden="true">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path class="contorno" d="M30 124 Q10 100 24 82 Q34 72 42 86 M44 96 Q36 52 52 40 Q66 32 66 52 M58 92 Q54 40 72 30 Q88 24 86 46 M72 94 Q72 48 90 40 Q104 36 100 58 M84 100 Q90 66 104 62 Q116 60 110 78" />
+        <ellipse class="contorno" cx="66" cy="122" rx="30" ry="30" />
+        <path class="contorno" d="M50 148 L48 168 M82 148 L84 168" />
+        <ellipse class="pelle" cx="66" cy="122" rx="30" ry="30" />
+        <path class="pelle" d="M50 148 L48 168 M82 148 L84 168" />
+        <path class="pelle" d="M30 124 Q10 100 24 82 Q34 72 42 86 M44 96 Q36 52 52 40 Q66 32 66 52 M58 92 Q54 40 72 30 Q88 24 86 46 M72 94 Q72 48 90 40 Q104 36 100 58 M84 100 Q90 66 104 62 Q116 60 110 78" />
+      </g>
+    </svg>
+    <p class="kaffe-testo">Kaffehh?</p>
+  </div>
 
   <div id="sondaggio" class="sondaggio" hidden>
     <div class="sondaggio-scheda" role="dialog" aria-modal="true" aria-labelledby="sondaggio-titolo">
