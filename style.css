@@ -386,6 +386,7 @@ body.dentro .firma { opacity: 1; transform: none; }
 #scheda.visibile .a:nth-of-type(1) { animation-delay: 0.25s; }
 #scheda.visibile .s-tipo { animation-delay: 0.32s; }
 #scheda.visibile h2 { animation-delay: 0.4s; }
+#scheda.visibile .s-foto { animation-delay: 0.46s; }
 #scheda.visibile .s-testo { animation-delay: 0.52s; }
 #scheda.visibile .s-todo { animation-delay: 0.6s; }
 #scheda.visibile .s-azioni { animation-delay: 0.68s; }
@@ -435,6 +436,17 @@ body.dentro .firma { opacity: 1; transform: none; }
   line-height: 1.12;
   margin: 14px 0 14px;
   color: #fbf6ea;
+}
+.s-foto { margin: 0 0 18px; }
+.s-foto img {
+  display: block;
+  width: 100%;
+  height: min(240px, 30vh);
+  object-fit: cover;
+  object-position: 50% 45%;
+  border-radius: 14px;
+  border: 1px solid var(--bordo);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
 }
 .s-testo { margin: 0; line-height: 1.72; color: #d5d1c8; font-size: 1rem; }
 .s-todo {

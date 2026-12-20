@@ -960,6 +960,7 @@ function oggPhon({ cavo = true, particella = 0.36 } = {}) {
 
   let soffiaFino = 0;
   g.userData.soffia = (secondi) => (soffiaFino = performance.now() / 1000 + secondi);
+  g.userData.attiva = g.userData.soffia;
   g.userData.anima = (t) => {
     const ora = performance.now() / 1000;
     const forza = THREE.MathUtils.clamp(soffiaFino - ora, 0, 1); // si spegne nell'ultimo secondo
@@ -986,7 +987,423 @@ function oggPhon({ cavo = true, particella = 0.36 } = {}) {
   return g;
 }
 
-const OGGETTI_SPECIALI = { phon: oggPhon };
+// Pelo finto: tante piccole pennellate chiare e scure sopra il colore di base.
+function pennellatePelo(x, w, h, quante = 2600) {
+  for (let i = 0; i < quante; i++) {
+    const px = Math.random() * w;
+    const py = Math.random() * h;
+    const chiaro = Math.random() > 0.5;
+    x.strokeStyle = chiaro ? "rgba(255,255,255,0.09)" : "rgba(60,50,45,0.06)";
+    x.lineWidth = 1 + Math.random();
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + (Math.random() - 0.5) * 3, py + 3 + Math.random() * 5);
+    x.stroke();
+  }
+}
+
+// Frankie Francuzzo, il gatto di Paolo: un peluche color crema con maschera,
+// orecchie e coda grigio-azzurre, occhi azzurri e collarino natalizio.
+function oggGatto() {
+  const g = new THREE.Group();
+  const gatto = new THREE.Group();
+  gatto.scale.setScalar(0.8);
+  g.add(gatto);
+
+  const pelo = (opz) =>
+    new THREE.MeshPhysicalMaterial({ roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: 0xffffff, ...opz });
+
+  // Testa: la maschera grigia è dipinta sulla texture, davanti (u = 0.25).
+  const texTesta = texCanvas(512, 256, (x, w, h) => {
+    x.fillStyle = "#efe7dc";
+    x.fillRect(0, 0, w, h);
+    const maschera = (cx, cy, rx, ry, alfa) => {
+      x.save();
+      x.translate(cx, cy);
+      x.scale(rx / ry, 1);
+      const gr = x.createRadialGradient(0, 0, 0, 0, 0, ry);
+      gr.addColorStop(0, `rgba(96,102,118,${alfa})`);
+      gr.addColorStop(0.6, `rgba(112,118,134,${alfa * 0.8})`);
+      gr.addColorStop(1, "rgba(122,127,142,0)");
+      x.fillStyle = gr;
+      x.beginPath();
+      x.arc(0, 0, ry, 0, Math.PI * 2);
+      x.fill();
+      x.restore();
+    };
+    maschera(w * 0.25, h * 0.58, 74, 84, 1); // muso e occhi
+    maschera(w * 0.25, h * 0.58, 40, 50, 1); // centro più scuro
+    maschera(w * 0.25, h * 0.26, 46, 30, 0.6); // macchia sulla fronte
+    pennellatePelo(x, w, h);
+  });
+  const crema = pelo({ color: 0xffffff, map: texTesta });
+  const texCorpo = texCanvas(256, 256, (x, w, h) => {
+    const gr = x.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, "#e2d8cb");
+    gr.addColorStop(1, "#f3ece2");
+    x.fillStyle = gr;
+    x.fillRect(0, 0, w, h);
+    pennellatePelo(x, w, h, 1600);
+  });
+  const corpoMat = pelo({ color: 0xffffff, map: texCorpo });
+  const bianco = pelo({ color: 0xf8f3ec });
+  const grigio = pelo({ color: 0x7c8394 });
+
+  const corpo = pezzo(new THREE.SphereGeometry(0.4, 40, 28), corpoMat, 0, -0.2, -0.02);
+  corpo.scale.set(0.95, 1.05, 0.88);
+  const petto = pezzo(new THREE.SphereGeometry(0.26, 32, 20), bianco, 0, -0.08, 0.2);
+  petto.scale.set(1, 1.15, 0.7);
+  gatto.add(corpo, petto);
+  [-1, 1].forEach((v) => {
+    const zampa = pezzo(new THREE.SphereGeometry(0.1, 20, 14), bianco, v * 0.13, -0.56, 0.24);
+    zampa.scale.set(0.95, 0.7, 1.35);
+    const coscia = pezzo(new THREE.SphereGeometry(0.17, 24, 16), corpoMat, v * 0.24, -0.47, 0.02);
+    coscia.scale.set(0.8, 0.7, 1.2);
+    gatto.add(coscia, zampa);
+  });
+
+  // Collarino rosso con campanella.
+  const collare = pezzo(new THREE.TorusGeometry(0.25, 0.032, 10, 48), MAT.rosso, 0, 0.1, 0.08);
+  collare.rotation.x = Math.PI / 2 - 0.35;
+  const campanella = pezzo(new THREE.SphereGeometry(0.05, 16, 12), MAT.oro, 0, 0.01, 0.36);
+  gatto.add(collare, campanella);
+
+  // Testa, leggermente inclinata come nella foto.
+  const testa = new THREE.Group();
+  testa.position.set(0, 0.36, 0.04);
+  gatto.add(testa);
+  const cranio = pezzo(new THREE.SphereGeometry(0.3, 48, 32), crema);
+  cranio.scale.set(1.12, 0.96, 0.95);
+  testa.add(cranio);
+  [-1, 1].forEach((v) => {
+    const guancia = pezzo(new THREE.SphereGeometry(0.12, 24, 16), pelo({ color: 0xeee6da }), v * 0.21, -0.11, 0.02);
+    guancia.scale.set(1, 0.85, 0.9);
+    testa.add(guancia);
+  });
+  const muso = pezzo(new THREE.SphereGeometry(0.1, 24, 16), pelo({ color: 0x737a8b }), 0, -0.08, 0.22);
+  muso.scale.set(1.15, 0.75, 0.7);
+  const naso = pezzo(new THREE.SphereGeometry(0.032, 16, 10), new THREE.MeshPhysicalMaterial({ color: 0x4b4853, roughness: 0.3, clearcoat: 0.6 }), 0, -0.04, 0.285);
+  naso.scale.set(1.3, 0.8, 0.8);
+  testa.add(muso, naso);
+
+  // Occhi azzurri con pupilla grande e riflesso: è questo che lo rende Frankie.
+  const occhi = [];
+  [-1, 1].forEach((v) => {
+    const occhio = new THREE.Group();
+    occhio.position.set(v * 0.115, 0.03, 0.245);
+    occhio.rotation.y = v * 0.35;
+    const iride = pezzo(new THREE.SphereGeometry(0.068, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0x8fc3ec, roughness: 0.15, clearcoat: 1 }));
+    iride.scale.z = 0.55;
+    const pupilla = pezzo(new THREE.SphereGeometry(0.04, 20, 14), new THREE.MeshPhysicalMaterial({ color: 0x1a0d14, roughness: 0.1, clearcoat: 1 }), 0, 0, 0.022);
+    pupilla.scale.set(1, 1.05, 0.5);
+    const luce = pezzo(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.018, 0.022, 0.05);
+    occhio.add(iride, pupilla, luce);
+    testa.add(occhio);
+    occhi.push(occhio);
+
+    // Orecchie grigie con l'interno più chiaro.
+    const orecchio = new THREE.Group();
+    orecchio.position.set(v * 0.2, 0.22, -0.02);
+    orecchio.rotation.set(-0.1, 0, -v * 0.5);
+    const fuori = pezzo(new THREE.ConeGeometry(0.11, 0.2, 20), grigio, 0, 0.08, 0);
+    fuori.scale.z = 0.55;
+    const dentro = pezzo(new THREE.ConeGeometry(0.07, 0.14, 16), pelo({ color: 0xcdb9b6 }), 0, 0.06, 0.03);
+    dentro.scale.z = 0.4;
+    orecchio.add(fuori, dentro);
+    testa.add(orecchio);
+
+    // Baffi.
+    for (let k = 0; k < 3; k++) {
+      const baffo = pezzo(new THREE.CylinderGeometry(0.003, 0.002, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+      baffo.position.set(v * 0.2, -0.08 + (k - 1) * 0.025, 0.22);
+      baffo.rotation.set(0, v * 0.3, v * (Math.PI / 2 + (k - 1) * 0.15));
+      testa.add(baffo);
+    }
+  });
+  testa.userData.orecchie = testa.children.filter((c) => c.children.length === 2 && c.children[0].geometry?.type === "ConeGeometry");
+
+  // Coda soffice fatta di palline che ondeggiano una dopo l'altra.
+  const coda = [];
+  const NCODA = 22;
+  for (let i = 0; i < NCODA; i++) {
+    const p = i / (NCODA - 1);
+    const pallina = pezzo(new THREE.SphereGeometry(0.09 - p * 0.02, 16, 12), p > 0.6 ? grigio : pelo({ color: 0xa3a6b0 }));
+    gatto.add(pallina);
+    coda.push(pallina);
+  }
+
+  let attivoFino = 0;
+  let prossimoBattito = 2;
+  g.userData.attiva = (secondi) => (attivoFino = performance.now() / 1000 + secondi);
+  g.userData.oscilla = true; // guarda verso chi apre il regalo invece di girare
+  g.userData.anima = (t) => {
+    const attivo = performance.now() / 1000 < attivoFino;
+    // Coda: parte dietro e si avvolge sul fianco destro.
+    coda.forEach((c, i) => {
+      const p = i / (NCODA - 1);
+      const onda = Math.sin(t * (attivo ? 6 : 2.2) - p * 3) * 0.12 * p;
+      const a = -Math.PI / 2 - p * 1.9 + onda;
+      const r = 0.36 + p * 0.06;
+      c.position.set(Math.cos(a) * -r, -0.55 + p * 0.05 + Math.sin(p * Math.PI) * 0.05, Math.sin(a) * -r * 0.95);
+    });
+    // Testa inclinata che ondeggia, e si alza quando miagola.
+    testa.rotation.z = THREE.MathUtils.lerp(testa.rotation.z, 0.16 + Math.sin(t * 0.9) * 0.06, 0.08);
+    testa.rotation.x = THREE.MathUtils.lerp(testa.rotation.x, attivo ? -0.3 : Math.sin(t * 0.6) * 0.05, 0.1);
+    testa.userData.orecchie.forEach((o, i) => (o.rotation.x = -0.1 + (attivo ? -0.25 : 0) + Math.max(0, Math.sin(t * 5 + i)) ** 20 * 0.3));
+    // Battito di ciglia ogni tanto.
+    if (t > prossimoBattito + 0.16) prossimoBattito = t + 2 + Math.random() * 3;
+    const chiuso = t > prossimoBattito ? 0.12 : 1;
+    occhi.forEach((o) => (o.scale.y = THREE.MathUtils.lerp(o.scale.y, chiuso, 0.5)));
+  };
+  return g;
+}
+
+// L'ultimo iPhone, quello che Paolo avrà sicuramente prima di tutti.
+function oggTelefono() {
+  const g = new THREE.Group();
+  const tel = new THREE.Group();
+  g.add(tel);
+  const L = 0.52, A = 1.06, R = 0.085, SP = 0.045;
+  const sagoma = (l, a, r) => {
+    const s = new THREE.Shape();
+    s.moveTo(-l / 2 + r, -a / 2);
+    s.lineTo(l / 2 - r, -a / 2);
+    s.quadraticCurveTo(l / 2, -a / 2, l / 2, -a / 2 + r);
+    s.lineTo(l / 2, a / 2 - r);
+    s.quadraticCurveTo(l / 2, a / 2, l / 2 - r, a / 2);
+    s.lineTo(-l / 2 + r, a / 2);
+    s.quadraticCurveTo(-l / 2, a / 2, -l / 2, a / 2 - r);
+    s.lineTo(-l / 2, -a / 2 + r);
+    s.quadraticCurveTo(-l / 2, -a / 2, -l / 2 + r, -a / 2);
+    return s;
+  };
+  // Le UV vanno da 0 a 1 su tutta la sagoma, così la texture la copre per intero.
+  const pianoSagoma = (l, a, r) => {
+    const geo = new THREE.ShapeGeometry(sagoma(l, a, r), 12);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / l + 0.5, pos.getY(i) / a + 0.5);
+    return geo;
+  };
+
+  const titanio = new THREE.MeshPhysicalMaterial({ color: 0xc9bba6, metalness: 1, roughness: 0.32, clearcoat: 0.4 });
+  const telaio = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(sagoma(L - 0.02, A - 0.02, R), { depth: SP - 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 4, curveSegments: 16 }),
+    titanio
+  );
+  telaio.position.z = -(SP - 0.02) / 2;
+  tel.add(telaio);
+
+  // Retro in vetro satinato con il blocco delle tre fotocamere.
+  const retro = new THREE.Mesh(pianoSagoma(L - 0.03, A - 0.03, R - 0.01), new THREE.MeshPhysicalMaterial({ color: 0xd8ccb8, roughness: 0.55, clearcoat: 0.3 }));
+  retro.position.z = -SP / 2 - 0.0015;
+  retro.rotation.y = Math.PI;
+  tel.add(retro);
+  const blocco = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(sagoma(0.24, 0.24, 0.06), { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 3 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xcfc2ad, roughness: 0.2, metalness: 0.4, clearcoat: 1 })
+  );
+  blocco.position.set(-0.1, 0.33, -SP / 2 - 0.016);
+  tel.add(blocco);
+  const lente = (x, y) => {
+    const anello = pezzo(new THREE.CylinderGeometry(0.048, 0.048, 0.026, 32), titanio, x, y, -SP / 2 - 0.03);
+    anello.rotation.x = Math.PI / 2;
+    const vetro = pezzo(new THREE.CylinderGeometry(0.036, 0.036, 0.028, 32), new THREE.MeshPhysicalMaterial({ color: 0x0c0d18, roughness: 0.05, clearcoat: 1, metalness: 0.3 }), x, y, -SP / 2 - 0.031);
+    vetro.rotation.x = Math.PI / 2;
+    const riflesso = pezzo(new THREE.CircleGeometry(0.012, 16), new THREE.MeshBasicMaterial({ color: 0x5a6cff, transparent: true, opacity: 0.5 }), x + 0.01, y + 0.01, -SP / 2 - 0.0455);
+    riflesso.rotation.y = Math.PI;
+    tel.add(anello, vetro, riflesso);
+  };
+  lente(-0.155, 0.385);
+  lente(-0.155, 0.275);
+  lente(-0.05, 0.33);
+  const flash = pezzo(new THREE.CircleGeometry(0.016, 16), new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffe9b0, emissiveIntensity: 0.3 }), -0.04, 0.41, -SP / 2 - 0.0285);
+  flash.rotation.y = Math.PI;
+  tel.add(flash);
+
+  // Tasti laterali.
+  [[L / 2 + 0.004, 0.22, 0.12], [-L / 2 - 0.004, 0.27, 0.07], [-L / 2 - 0.004, 0.15, 0.1], [-L / 2 - 0.004, 0.03, 0.1], [L / 2 + 0.004, -0.06, 0.09]].forEach(([x, y, a]) =>
+    tel.add(pezzo(new THREE.BoxGeometry(0.012, a, 0.022), titanio, x, y, 0))
+  );
+
+  // Schermo: sfondo con Frankie, ora, data e una notifica di Marta.
+  const tela = document.createElement("canvas");
+  tela.width = 512;
+  tela.height = 1040;
+  const ctx = tela.getContext("2d");
+  const texSchermo = new THREE.CanvasTexture(tela);
+  texSchermo.colorSpace = THREE.SRGBColorSpace;
+  texSchermo.anisotropy = 4;
+  const disegnaSchermo = (foto, notifica) => {
+    const w = tela.width, h = tela.height;
+    ctx.fillStyle = "#1b1d2a";
+    ctx.fillRect(0, 0, w, h);
+    if (foto) {
+      const k = Math.max(w / foto.width, h / foto.height);
+      ctx.drawImage(foto, (w - foto.width * k) / 2, (h - foto.height * k) / 2, foto.width * k, foto.height * k);
+    }
+    const ombra = ctx.createLinearGradient(0, 0, 0, h * 0.4);
+    ombra.addColorStop(0, "rgba(0,0,0,0.45)");
+    ombra.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = ombra;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.font = "500 26px Inter, system-ui, sans-serif";
+    ctx.fillText("giovedì 24 dicembre", w / 2, 150);
+    ctx.font = "600 128px Inter, system-ui, sans-serif";
+    ctx.fillText("23:59", w / 2, 270);
+    if (notifica) {
+      ctx.fillStyle = "rgba(245,240,232,0.86)";
+      ctx.beginPath();
+      ctx.roundRect(28, 330, w - 56, 108, 26);
+      ctx.fill();
+      ctx.fillStyle = "#c23a45";
+      ctx.beginPath();
+      ctx.roundRect(48, 352, 64, 64, 15);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "600 36px Inter, system-ui, sans-serif";
+      ctx.fillText("M", 80, 397);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#16161c";
+      ctx.font = "600 26px Inter, system-ui, sans-serif";
+      ctx.fillText("Marta", 130, 378);
+      ctx.fillStyle = "#3b3b44";
+      ctx.font = "400 24px Inter, system-ui, sans-serif";
+      ctx.fillText("Buon Natale, Paolo!", 130, 412);
+    }
+    // Isola nera in alto.
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 70, 26, 140, 40, 20);
+    ctx.fill();
+    texSchermo.needsUpdate = true;
+  };
+  let foto = null;
+  let notifica = false;
+  disegnaSchermo(null, false);
+  const img = new Image();
+  img.onload = () => {
+    foto = img;
+    disegnaSchermo(foto, notifica);
+  };
+  img.src = "img/frankie.jpg";
+
+  const vetroNero = new THREE.Mesh(pianoSagoma(L - 0.022, A - 0.022, R - 0.008), new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: 0.05, clearcoat: 1 }));
+  vetroNero.position.z = SP / 2 + 0.001;
+  const schermoMat = new THREE.MeshBasicMaterial({ map: texSchermo, color: 0xcfcfcf, toneMapped: false });
+  const schermo = new THREE.Mesh(pianoSagoma(L - 0.05, A - 0.05, R - 0.02), schermoMat);
+  schermo.position.z = SP / 2 + 0.002;
+  tel.add(vetroNero, schermo);
+
+  let attivoFino = 0;
+  g.userData.attiva = (secondi) => {
+    attivoFino = performance.now() / 1000 + secondi;
+    if (!notifica) {
+      notifica = true;
+      disegnaSchermo(foto, true);
+    }
+  };
+  // Resta qualche secondo con lo schermo davanti, poi si gira e mostra le fotocamere.
+  g.userData.giro = (t) => {
+    const k = t * 0.22;
+    const f = THREE.MathUtils.smoothstep(k % 1, 0.75, 1);
+    return Math.PI * (Math.floor(k) + f) + Math.sin(t * 0.8) * 0.3;
+  };
+  g.userData.anima = (t) => {
+    const resta = attivoFino - performance.now() / 1000;
+    // Vibra a impulsi, come quando arriva un messaggio.
+    const vibra = resta > 0 && Math.sin(resta * 20) > 0 ? 1 : 0;
+    tel.position.x = (Math.random() - 0.5) * 0.02 * vibra;
+    tel.rotation.z = Math.sin(t * 0.9) * 0.08 + (Math.random() - 0.5) * 0.05 * vibra;
+    tel.rotation.x = -0.12;
+    schermoMat.color.setScalar(resta > 0 ? 1 : 0.8);
+  };
+  return g;
+}
+
+const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggGatto, telefono: oggTelefono };
+
+// Miagolio sintetico: due oscillatori che salgono e scendono dentro filtri a "vocale" (i-a-o).
+function suonoMiao(quando = 0, durata = 0.75, alto = 1) {
+  if (!actx) return;
+  const t = actx.currentTime + quando;
+  const uscita = actx.createGain();
+  uscita.gain.setValueAtTime(0.0001, t);
+  uscita.gain.exponentialRampToValueAtTime(0.5, t + 0.08);
+  uscita.gain.setValueAtTime(0.5, t + durata * 0.6);
+  uscita.gain.exponentialRampToValueAtTime(0.0001, t + durata);
+  uscita.connect(master);
+  const formante = actx.createBiquadFilter();
+  formante.type = "bandpass";
+  formante.Q.value = 3;
+  formante.frequency.setValueAtTime(1100, t);
+  formante.frequency.linearRampToValueAtTime(2300, t + durata * 0.35);
+  formante.frequency.linearRampToValueAtTime(800, t + durata);
+  const corpo = actx.createBiquadFilter();
+  corpo.type = "lowpass";
+  corpo.frequency.value = 3200;
+  formante.connect(corpo).connect(uscita);
+  const vibrato = actx.createOscillator();
+  vibrato.frequency.value = 6;
+  const ampVibrato = actx.createGain();
+  ampVibrato.gain.value = 14;
+  vibrato.connect(ampVibrato);
+  [1, 1.007].forEach((d) => {
+    const o = actx.createOscillator();
+    o.type = "sawtooth";
+    const f = 520 * alto * d;
+    o.frequency.setValueAtTime(f * 0.85, t);
+    o.frequency.exponentialRampToValueAtTime(f * 1.45, t + durata * 0.35);
+    o.frequency.exponentialRampToValueAtTime(f * 0.8, t + durata);
+    ampVibrato.connect(o.frequency);
+    o.connect(formante);
+    o.start(t);
+    o.stop(t + durata + 0.05);
+  });
+  vibrato.start(t);
+  vibrato.stop(t + durata + 0.05);
+}
+
+// Notifica: due rintocchi brillanti e la vibrazione del telefono.
+function suonoNotifica() {
+  if (!actx) return;
+  const t = actx.currentTime;
+  [[1318.5, 0], [1975.5, 0.14], [1318.5, 0.7], [1975.5, 0.84]].forEach(([f, d]) => {
+    const gn = actx.createGain();
+    gn.gain.setValueAtTime(0.0001, t + d);
+    gn.gain.exponentialRampToValueAtTime(0.22, t + d + 0.01);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5);
+    gn.connect(master);
+    [1, 2.76].forEach((m, i) => {
+      const o = actx.createOscillator();
+      o.frequency.value = f * m;
+      const gm = actx.createGain();
+      gm.gain.value = i ? 0.15 : 1;
+      o.connect(gm).connect(gn);
+      o.start(t + d);
+      o.stop(t + d + 0.55);
+    });
+  });
+  // Ronzio della vibrazione: impulsi gravi e brevi.
+  [0, 0.7].forEach((d) => {
+    const o = actx.createOscillator();
+    o.type = "square";
+    o.frequency.value = 150;
+    const filtro = actx.createBiquadFilter();
+    filtro.type = "lowpass";
+    filtro.frequency.value = 400;
+    const gn = actx.createGain();
+    gn.gain.setValueAtTime(0.0001, t + d);
+    gn.gain.exponentialRampToValueAtTime(0.08, t + d + 0.02);
+    gn.gain.setValueAtTime(0.08, t + d + 0.4);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.45);
+    o.connect(filtro).connect(gn).connect(master);
+    o.start(t + d);
+    o.stop(t + d + 0.5);
+  });
+}
 
 // Il rumore del phon: soffio filtrato più il ronzio del motore, con accensione e spegnimento.
 function suonoPhon(durata = 3.4) {
@@ -1055,6 +1472,31 @@ function accendiPhon(reg, durata = 3.4) {
   suonoPhon(durata);
   reg?.userData.oggetto.userData.soffia?.(durata + 0.9);
 }
+
+// Il suono e l'animazione speciale di un regalo (phon, miagolio, notifica).
+const EFFETTI = {
+  phon: { pulsante: "Accendi il phon", via: (reg) => accendiPhon(reg) },
+  miao: {
+    pulsante: "Accarezza Frankie",
+    via: (reg) => {
+      avviaAudio();
+      abbassaMusica(2.4);
+      suonoMiao(0, 0.75, 1);
+      suonoMiao(0.95, 0.6, 1.15);
+      reg?.userData.oggetto.userData.attiva?.(1.8);
+    },
+  },
+  notifica: {
+    pulsante: "Fallo squillare",
+    via: (reg) => {
+      avviaAudio();
+      abbassaMusica(2);
+      suonoNotifica();
+      reg?.userData.oggetto.userData.attiva?.(1.3);
+    },
+  },
+};
+const effettoSpeciale = (g, reg) => EFFETTI[voce(g)?.suono]?.via(reg);
 
 const OGGETTI = [oggNota, oggMetronomo, oggCampanella, oggVinile, oggDoppiaNota, oggTamburo, oggDiapason];
 
@@ -1528,7 +1970,15 @@ function compilaScheda(g) {
   link.hidden = !v.link;
   if (v.link) link.href = v.link;
   $("#s-melodia").hidden = g !== 24;
-  $("#s-phon").hidden = v.suono !== "phon";
+  const effetto = EFFETTI[v.suono];
+  $("#s-phon").hidden = !effetto;
+  if (effetto) $("#s-phon").textContent = effetto.pulsante;
+  const foto = $("#s-foto");
+  foto.hidden = !v.foto;
+  if (v.foto) {
+    foto.querySelector("img").src = v.foto;
+    foto.querySelector("img").alt = v.fotoAlt || "";
+  }
   $("#s-piaciuto").hidden = g !== 24;
 }
 
@@ -1650,7 +2100,7 @@ function apriGiorno(g) {
         aggiornaEtichetta(reg);
         aggiornaTastiGiorni();
         disegnaProgresso();
-        if (voce(g).suono === "phon") accendiPhon(reg);
+        effettoSpeciale(g, reg);
       });
       gsap.delayedCall(1.4, () => stato.aperto === g && mostraScheda(g));
       if (aperti.size === 24) gsap.delayedCall(3.2, suonaMelodia);
@@ -1659,7 +2109,7 @@ function apriGiorno(g) {
     gsap.delayedCall(0.9, () => {
       nota(midi, 0, 2.6, 0.3);
       premiTasto(midi, 0.4);
-      if (voce(g).suono === "phon") accendiPhon(reg);
+      effettoSpeciale(g, reg);
       const k = reg.userData.oggetto.userData.scala;
       gsap.fromTo(reg.userData.oggetto.scale, { x: k * 1.4, y: k * 1.4, z: k * 1.4 }, { x: k, y: k, z: k, duration: 0.8, ease: "elastic.out(1,0.4)" });
       if (stato.aperto === g) mostraScheda(g);
@@ -2124,7 +2574,7 @@ $("#s-nota").addEventListener("click", () => {
   premiTasto(m, 0.4);
 });
 $("#s-phon").addEventListener("click", () => {
-  if (stato.aperto !== null) accendiPhon(trovaRegalo(stato.aperto));
+  if (stato.aperto !== null) effettoSpeciale(stato.aperto, trovaRegalo(stato.aperto));
 });
 $("#s-melodia").addEventListener("click", () => {
   avviaAudio();
@@ -2200,7 +2650,8 @@ function ciclo() {
     reg.scale.setScalar(THREE.MathUtils.damp(reg.scale.x, obiettivo, 9, dt));
     if (!u.inApertura) {
       if (aperti.has(u.giorno)) {
-        u.oggetto.rotation.y = t * 0.8 + u.fase;
+        const od = u.oggetto.userData;
+        u.oggetto.rotation.y = od.giro ? od.giro(t) : od.oscilla ? Math.sin(t * 0.7 + u.fase) * 0.45 : t * 0.8 + u.fase;
         u.oggetto.position.y = u.h + u.s * 0.62 + Math.sin(t * 2 + u.fase) * u.s * 0.05;
         u.oggetto.userData.anima?.(t);
       } else if (u.oggi && sbloccato(u.giorno)) {

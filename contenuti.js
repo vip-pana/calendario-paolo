@@ -74,10 +74,13 @@ const CONTENUTI = [
   {
     giorno: 10,
     tipo: "paolo",
-    titolo: "Un ricordo insieme",
-    daCompletare: true,
+    titolo: "Frankie Francuzzo",
+    oggetto: "gatto",
+    suono: "miao",
+    foto: "img/frankie.jpg",
+    fotoAlt: "Frankie Francuzzo, il gatto di Paolo, sdraiato su un cuscino rosso",
     testo:
-      "Un concerto, una serata, un pianoforte trovato per caso in una stazione: racconta un momento musicale che avete vissuto insieme.",
+      "Ecco Frankie Francuzzo, il gatto di Paolo. Occhi azzurri, pelo da nuvola e l'aria di chi è il vero padrone di casa. Nel pacco c'è la sua versione tascabile, coda compresa.",
   },
   {
     giorno: 11,
@@ -118,10 +121,11 @@ const CONTENUTI = [
   {
     giorno: 16,
     tipo: "paolo",
-    titolo: "Se Paolo fosse un brano",
-    daCompletare: true,
+    titolo: "L'ultimo modello",
+    oggetto: "telefono",
+    suono: "notifica",
     testo:
-      "Se Paolo fosse un brano musicale, quale sarebbe? Scegline uno e spiega perché. Questa è la casella giusta per una battuta tra amici.",
+      "Paolo ha sempre l'ultimo iPhone. Non quello normale: il Pro, il Max, l'Ultra, quello con più fotocamere possibile. Qui c'è un modello che Apple non ha ancora annunciato. Lui ce l'ha già, ovviamente.",
   },
   {
     giorno: 17,
