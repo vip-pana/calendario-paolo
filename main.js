@@ -7,6 +7,13 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { gsap } from "gsap";
 
+// Traguardi di caricamento (l'indicatore è in index.html). La pausa lascia
+// al browser un fotogramma per ridisegnare la barra tra un blocco e l'altro.
+const caricamento = window.caricamento ?? { passo() {}, fine() {} };
+const pausa = () => new Promise((r) => requestAnimationFrame(() => r()));
+caricamento.passo(0.35);
+await pausa();
+
 /* =====================================================================
    Configurazione e stato
    ===================================================================== */
@@ -136,6 +143,8 @@ try {
     new Promise((r) => setTimeout(r, 2500)),
   ]);
 } catch (_) {}
+caricamento.passo(0.45);
+await pausa();
 
 function texNumero(n, colore) {
   return texCanvas(256, 256, (x) => {
@@ -294,9 +303,15 @@ let actx = null;
 let master = null;
 let muto = false;
 
+// Safari a volte sospende l'audio (chiamate, app in background): ogni tocco lo riattiva.
+addEventListener("pointerdown", () => actx && actx.state !== "running" && actx.resume(), { passive: true });
+
 function avviaAudio() {
+  // Su iPhone l'audio di Web Audio tace con l'interruttore silenzioso alzato:
+  // "playback" lo fa suonare come un normale lettore musicale (Safari 17 e successivi).
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
   if (actx) {
-    if (actx.state === "suspended") actx.resume();
+    if (actx.state !== "running") actx.resume();
     return;
   }
   actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -371,6 +386,9 @@ function nota(midi, quando = 0, durata = 2.4, volume = 0.3) {
   src.connect(bp).connect(gn).connect(uscita);
   src.start(t);
 }
+
+caricamento.passo(0.55);
+await pausa();
 
 /* =====================================================================
    Il pianoforte a coda
@@ -1634,16 +1652,13 @@ function oggMoka() {
   supporto.add(valvola);
   corpo.add(supporto);
 
-  // Il quadretto dietro la moka: Paolo che fa la mossa, in loop.
-  const video = document.createElement("video");
-  video.src = "img/kaffe.mp4";
-  video.muted = true;
-  video.loop = true;
-  video.playsInline = true;
-  video.setAttribute("playsinline", "");
-  video.play().catch(() => {});
-  const texVideo = new THREE.VideoTexture(video);
+  // Il quadretto dietro la moka: Paolo che fa la mossa, in loop. I 48 fotogrammi
+  // del video stanno in un'unica immagine (8 x 6) e si scorrono a 12 al secondo:
+  // funziona anche sui telefoni, dove i video che partono da soli vengono spesso bloccati.
+  const COLONNE = 8, RIGHE = 6, FOTOGRAMMI = 48;
+  const texVideo = new THREE.TextureLoader().load("img/kaffe-fotogrammi.jpg");
   texVideo.colorSpace = THREE.SRGBColorSpace;
+  texVideo.repeat.set(1 / COLONNE, 1 / RIGHE);
   const quadro = new THREE.Group();
   quadro.position.set(0.82, 0.08, -0.15);
   quadro.rotation.set(-0.06, -0.35, 0);
@@ -1688,6 +1703,8 @@ function oggMoka() {
   g.userData.attiva = () => (inizio = performance.now() / 1000);
   g.userData.oscilla = true;
   g.userData.anima = (t) => {
+    const f = Math.floor(t * 12) % FOTOGRAMMI;
+    texVideo.offset.set((f % COLONNE) / COLONNE, 1 - (Math.floor(f / COLONNE) + 1) / RIGHE);
     const p = performance.now() / 1000 - inizio;
     // Il rituale (vedi SUSPENSE_CAFFE): sguardi a destra e a sinistra, pausa, inchino.
     // A riposo resta quasi di profilo, così si vedono beccuccio e manico.
@@ -2092,18 +2109,32 @@ function gorgoglioMoka(quando) {
   }
 }
 
-// La voce: sintesi vocale del browser, meglio se tedesca, lenta e un po' teatrale.
-function diciKaffe() {
+// La voce: un file audio già pronto ("Kaffeeeh?" con voce tedesca), suonato con
+// Web Audio. La sintesi vocale del browser resta solo come ripiego: su iPhone
+// funziona solo se chiamata nel momento esatto del tocco, e qui arriva dopo la suspense.
+const fileVoceKaffe = fetch("img/kaffe-voce.m4a").then((r) => r.arrayBuffer()).catch(() => null);
+let voceKaffe = null;
+function preparaVoceKaffe() {
+  if (!voceKaffe && actx) voceKaffe = fileVoceKaffe.then((dati) => (dati ? actx.decodeAudioData(dati.slice(0)) : null)).catch(() => null);
+  return voceKaffe;
+}
+
+async function diciKaffe() {
+  const buffer = await preparaVoceKaffe();
+  if (buffer) {
+    const voce = actx.createBufferSource();
+    voce.buffer = buffer;
+    const gn = actx.createGain();
+    gn.gain.value = 1.4;
+    voce.connect(gn).connect(master);
+    voce.start();
+    return;
+  }
   if (!("speechSynthesis" in window)) return;
   const frase = new SpeechSynthesisUtterance("Kaffehh?");
-  const voci = speechSynthesis.getVoices();
-  const voce = voci.find((v) => v.lang?.startsWith("de")) || voci.find((v) => v.lang?.startsWith("it"));
-  if (voce) frase.voice = voce;
-  frase.lang = voce?.lang || "de-DE";
+  frase.lang = "de-DE";
   frase.rate = 0.7;
   frase.pitch = 1.25;
-  frase.volume = 1;
-  speechSynthesis.cancel();
   speechSynthesis.speak(frase);
 }
 
@@ -2114,6 +2145,7 @@ function momentoCaffe(reg) {
   avviaAudio();
   abbassaMusica(SUSPENSE_CAFFE + 3);
   rulloTamburi(SUSPENSE_CAFFE);
+  preparaVoceKaffe(); // la decodifica avviene durante la suspense
   reg?.userData.oggetto.userData.attiva?.();
   const scritta = $("#kaffe");
   scritta.hidden = false;
@@ -2181,6 +2213,9 @@ function oggettoMusicale(giorno) {
   };
   return g;
 }
+
+caricamento.passo(0.7);
+await pausa();
 
 /* =====================================================================
    I 24 regali
@@ -2581,6 +2616,9 @@ function aggiornaPulsanteMusica() {
   b.setAttribute("aria-label", musica.accesa ? "Spegni la musica" : "Accendi la musica");
   b.title = musica.accesa ? "Spegni la musica" : "Accendi la musica";
 }
+
+caricamento.passo(0.85);
+await pausa();
 
 /* =====================================================================
    Interfaccia
@@ -3435,5 +3473,11 @@ aggiornaTastiGiorni();
 disegnaProgresso();
 ciclo();
 
+// Aspetta che la scena sia davvero disegnata prima di dire "pronto".
+caricamento.passo(0.95);
+await pausa();
+await pausa();
+caricamento.fine();
 entra.disabled = false;
 entra.textContent = "Entra";
+setTimeout(() => $("#stato-carica").classList.add("fatto"), 900);
