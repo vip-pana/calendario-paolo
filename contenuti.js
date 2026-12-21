@@ -187,8 +187,7 @@ const CONTENUTI = [
     giorno: 24,
     tipo: "paolo",
     titolo: "Buon Natale, Paolo",
-    daCompletare: true,
     testo:
-      "Il Clavicembalo ben temperato di Bach contiene 24 preludi e fughe, uno per ogni tonalità. Questo calendario ha 24 caselle, una per ogni giorno di attesa. Qui scrivi il tuo messaggio di auguri per Paolo.",
+      "Tanti auguri Paolino!\nChe il 2027 ti porti a raggiungere tutto quello che desideri ❤️\nTi voglio tanto bene\n\n- Marta",
   },
 ];
