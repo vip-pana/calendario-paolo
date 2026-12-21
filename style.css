@@ -682,31 +682,28 @@ body.dentro .firma { opacity: 1; transform: none; }
 .kaffe.via { animation: kaffeVia 0.6s ease both; }
 @keyframes kaffeBuio { from { opacity: 0; } to { opacity: 1; } }
 @keyframes kaffeVia { to { opacity: 0; } }
-.kaffe-mano {
-  width: clamp(110px, 17vw, 180px);
-  transform-origin: 50% 90%;
-  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6));
+/* Il quadretto della moka che esce dalla scena: la GIF di Paolo in primo piano.
+   I 48 fotogrammi (8 colonne x 6 righe) scorrono a 12 al secondo, come nel 3D. */
+.kaffe-quadro {
+  width: min(62vw, 46vh);
+  aspect-ratio: 192 / 190;
+  padding: clamp(10px, 2.2vw, 18px);
+  background: #f1e8d6;
+  border: clamp(8px, 1.6vw, 14px) solid #c9a14f;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #e6c77c, 0 0 0 2px #8a6a2c, 0 30px 80px rgba(0, 0, 0, 0.7);
+  box-sizing: content-box;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
-/* La mano "ad artiglio" di Paolo: ogni falange piega dalla sua nocca, dito per dito. */
-.kaffe-mano { overflow: visible; }
-.kaffe-mano .pelle { stroke: #f0c3a0; stroke-linecap: round; fill: none; }
-.kaffe-mano .ruga { stroke: #c98d6a; stroke-width: 2.2; stroke-linecap: round; fill: none; opacity: 0.8; }
-.kaffe-mano .giunto { transform: rotate(var(--p)); }
-.kaffe.suspense .kaffe-mano .giunto { animation: flette 0.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.12s); }
-@keyframes flette {
-  from { transform: rotate(calc(var(--p) * 0.55)); }
-  to { transform: rotate(var(--p)); }
+.kaffe-video {
+  width: 100%;
+  height: 100%;
+  background: url("img/kaffe-fotogrammi.jpg") 0 0 / 800% 600% no-repeat;
+  animation: kaffeColonne 0.6667s steps(8) infinite, kaffeRighe 4s steps(6) infinite;
 }
-.kaffe.suspense .kaffe-mano { animation: artiglio 0.6s ease-in-out infinite alternate; }
-.kaffe.rivela .kaffe-mano { animation: artiglioFinale 0.5s cubic-bezier(.2, 1.6, .4, 1) both; }
-@keyframes artiglio {
-  from { transform: rotate(-8deg) scale(0.95); }
-  to { transform: rotate(8deg) scale(1); }
-}
-@keyframes artiglioFinale {
-  from { transform: rotate(-20deg) scale(0.8); }
-  to { transform: rotate(0deg) scale(1.15); }
-}
+@keyframes kaffeColonne { from { background-position-x: 0%; } to { background-position-x: calc(100% * 8 / 7); } }
+@keyframes kaffeRighe { from { background-position-y: 0%; } to { background-position-y: 120%; } }
 .kaffe-testo {
   margin: 0;
   font-family: var(--serif);

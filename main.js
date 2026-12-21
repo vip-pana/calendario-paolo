@@ -1684,6 +1684,8 @@ function oggMoka() {
   piede.rotation.x = 0.45;
   quadro.add(piede);
   g.add(quadro);
+  g.userData.quadro = quadro;
+  g.userData.latoQuadro = LC + 0.06;
 
   // Vapore che esce dal beccuccio.
   const NVAP = 70;
@@ -2232,20 +2234,51 @@ function momentoCaffe(reg) {
   preparaVoceKaffe(); // la decodifica avviene durante la suspense
   reg?.userData.oggetto.userData.attiva?.();
   const scritta = $("#kaffe");
+  const quadretto = $("#kaffe-quadro");
+  const oggetto = reg?.userData.oggetto;
   scritta.hidden = false;
   scritta.classList.remove("via", "rivela");
   scritta.classList.add("suspense");
+  // Il quadretto esce dalla cornice 3D, resta in primo piano e poi ci torna.
+  gsap.killTweensOf(quadretto);
+  gsap.set(quadretto, { clearProps: "transform,opacity" });
+  const daCornice = posizioneQuadretto(oggetto, quadretto);
+  gsap.from(quadretto, { ...(daCornice || { scale: 0.2, opacity: 0 }), duration: 0.8, ease: "power3.out" });
   gsap.delayedCall(SUSPENSE_CAFFE, () => {
     scritta.classList.remove("suspense");
     scritta.classList.add("rivela");
     diciKaffe();
     gorgoglioMoka(0.6);
   });
+  gsap.delayedCall(SUSPENSE_CAFFE + 1.9, () => {
+    const versoCornice = posizioneQuadretto(oggetto, quadretto);
+    gsap.to(quadretto, { ...(versoCornice || { scale: 0.2, opacity: 0 }), duration: 0.7, ease: "power3.inOut" });
+  });
   gsap.delayedCall(SUSPENSE_CAFFE + 2.4, () => scritta.classList.add("via"));
   gsap.delayedCall(SUSPENSE_CAFFE + 3, () => {
     scritta.hidden = true;
     caffeInCorso = false;
   });
+}
+
+// Dove sta sullo schermo il quadretto 3D della moka, come spostamento e scala
+// del quadretto in primo piano (che senza trasformazioni sta al centro).
+function posizioneQuadretto(oggetto, el) {
+  const quadro = oggetto?.userData.quadro;
+  if (!quadro) return null;
+  quadro.updateWorldMatrix(true, false);
+  const m = oggetto.userData.latoQuadro / 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of [[-m, -m], [m, -m], [m, m], [-m, m]]) {
+    const v = quadro.localToWorld(new THREE.Vector3(x, y, 0)).project(camera);
+    if (v.z > 1) return null; // dietro la camera
+    const sx = ((v.x + 1) / 2) * innerWidth, sy = ((1 - v.y) / 2) * innerHeight;
+    x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+  }
+  const r = el.getBoundingClientRect();
+  const sc = r.width / (gsap.getProperty(el, "scale") || 1);
+  const cx = r.left + r.width / 2 - gsap.getProperty(el, "x"), cy = r.top + r.height / 2 - gsap.getProperty(el, "y");
+  return { x: (x0 + x1) / 2 - cx, y: (y0 + y1) / 2 - cy, scale: Math.max(x1 - x0, y1 - y0) / sc, rotation: -4 };
 }
 
 // Il suono e l'animazione speciale di un regalo (phon, miagolio, notifica).
