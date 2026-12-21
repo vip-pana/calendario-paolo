@@ -400,6 +400,7 @@ body.dentro .firma { opacity: 1; transform: none; }
 #scheda.visibile .a:nth-of-type(1) { animation-delay: 0.25s; }
 #scheda.visibile .s-tipo { animation-delay: 0.32s; }
 #scheda.visibile h2 { animation-delay: 0.4s; }
+#scheda.visibile .s-sottotitolo { animation-delay: 0.43s; }
 #scheda.visibile .s-foto { animation-delay: 0.46s; }
 #scheda.visibile .s-testo { animation-delay: 0.52s; }
 #scheda.visibile .s-todo { animation-delay: 0.6s; }
@@ -450,6 +451,13 @@ body.dentro .firma { opacity: 1; transform: none; }
   line-height: 1.12;
   margin: 14px 0 14px;
   color: #fbf6ea;
+}
+.s-sottotitolo {
+  margin: -6px 0 16px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.1rem;
+  color: var(--oro-chiaro);
 }
 .s-foto { margin: 0 0 18px; }
 .s-foto img {

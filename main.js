@@ -1165,7 +1165,7 @@ const texIride = texCanvas(256, 256, (x, w) => {
   x.fill();
 });
 
-// Frankie Francuzzo, il gatto di Paolo: un Ragdoll seduto, pelo crema lungo,
+// Frankie Frankuzzo, il gatto di Paolo: un Ragdoll seduto, pelo crema lungo,
 // maschera, orecchie e coda grigio-azzurre, occhi azzurri.
 function oggGatto() {
   const g = new THREE.Group();
@@ -1409,7 +1409,7 @@ function oggTelefono() {
     tel.add(pezzo(new THREE.BoxGeometry(0.012, a, 0.022), titanio, x, y, 0))
   );
 
-  // Schermo: sfondo con Frankie, ora, data e una notifica di Marta.
+  // Schermo: sfondo con Frankie, ora, data e una notifica della Bambina pazza.
   const tela = document.createElement("canvas");
   tela.width = 512;
   tela.height = 1040;
@@ -1447,11 +1447,11 @@ function oggTelefono() {
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.font = "600 36px Inter, system-ui, sans-serif";
-      ctx.fillText("M", 80, 397);
+      ctx.fillText("B", 80, 397);
       ctx.textAlign = "left";
       ctx.fillStyle = "#16161c";
       ctx.font = "600 26px Inter, system-ui, sans-serif";
-      ctx.fillText("Marta", 130, 378);
+      ctx.fillText("La Bambina pazza", 130, 378);
       ctx.fillStyle = "#3b3b44";
       ctx.font = "400 24px Inter, system-ui, sans-serif";
       ctx.fillText("Buon Natale, Paolo!", 130, 412);
@@ -1966,6 +1966,28 @@ function oggFrankie() {
 
 const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggFrankie, telefono: oggTelefono, moka: oggMoka, tromba: oggTromba, disco: oggDiscoOro };
 
+// Miagolio vero: due miagolii di un gatto siamese registrati da Svobodat,
+// "Siamese Cat 01.flac" su Wikimedia Commons, licenza CC BY-SA 4.0.
+// Se il file non si carica, resta il miagolio sintetico qui sotto.
+const fileMiao = fetch("img/miao.m4a").then((r) => r.arrayBuffer()).catch(() => null);
+let bufferMiao = null;
+async function miagola() {
+  if (!actx) return;
+  if (!bufferMiao) bufferMiao = fileMiao.then((dati) => (dati ? actx.decodeAudioData(dati.slice(0)) : null)).catch(() => null);
+  const buffer = await bufferMiao;
+  if (!buffer) {
+    suonoMiao(0, 0.75, 1);
+    suonoMiao(0.95, 0.6, 1.15);
+    return;
+  }
+  const voce = actx.createBufferSource();
+  voce.buffer = buffer;
+  const gn = actx.createGain();
+  gn.gain.value = 1.2;
+  voce.connect(gn).connect(master);
+  voce.start();
+}
+
 // Miagolio sintetico: due oscillatori che salgono e scendono dentro filtri a "vocale" (i-a-o).
 function suonoMiao(quando = 0, durata = 0.75, alto = 1) {
   if (!actx) return;
@@ -2234,8 +2256,7 @@ const EFFETTI = {
     via: (reg) => {
       avviaAudio();
       abbassaMusica(2.4);
-      suonoMiao(0, 0.75, 1);
-      suonoMiao(0.95, 0.6, 1.15);
+      miagola();
       reg?.userData.oggetto.userData.attiva?.(1.8);
     },
   },
@@ -2724,6 +2745,8 @@ function compilaScheda(g) {
   tipo.textContent = v.tipo === "paolo" ? "Su Paolo" : "Musica";
   tipo.className = "s-tipo a " + v.tipo;
   $("#s-titolo").textContent = v.titolo;
+  $("#s-sottotitolo").hidden = !v.sottotitolo;
+  $("#s-sottotitolo").textContent = v.sottotitolo || "";
   $("#s-testo").textContent = v.testo;
   $("#s-todo").hidden = !(v.daCompletare && anteprima);
   const link = $("#s-link");

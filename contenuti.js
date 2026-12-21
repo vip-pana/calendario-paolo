@@ -76,13 +76,14 @@ const CONTENUTI = [
   {
     giorno: 10,
     tipo: "paolo",
-    titolo: "Frankie Francuzzo",
+    titolo: "Frankie Frankuzzo",
+    sottotitolo: "Matto, matto, mattissimo",
     oggetto: "gatto",
     suono: "miao",
     foto: "img/frankie.jpg",
-    fotoAlt: "Frankie Francuzzo, il gatto di Paolo, sdraiato su un cuscino rosso",
+    fotoAlt: "Frankie Frankuzzo, il gatto di Paolo, sdraiato su un cuscino rosso",
     testo:
-      "Ecco Frankie Francuzzo, il gatto di Paolo. Occhi azzurri, pelo da nuvola e l'aria di chi è il vero padrone di casa. Nel pacco c'è la sua versione tascabile, coda compresa.",
+      "Ecco Frankie Frankuzzo, il gatto di Paolo. Occhi azzurri, pelo da nuvola e l'aria di chi è il vero padrone di casa. Nel pacco c'è la sua versione tascabile, coda compresa.",
   },
   {
     giorno: 11,
