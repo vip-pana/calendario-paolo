@@ -1471,7 +1471,7 @@ function oggTelefono() {
     foto = img;
     disegnaSchermo(foto, notifica);
   };
-  img.src = "img/frankie.jpg";
+  img.src = "img/frankie-iphone.jpg";
 
   const vetroNero = new THREE.Mesh(pianoSagoma(L - 0.022, A - 0.022, R - 0.008), new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: 0.05, clearcoat: 1 }));
   vetroNero.position.z = SP / 2 + 0.001;
