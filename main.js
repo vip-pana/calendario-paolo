@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -1902,7 +1903,68 @@ function oggDiscoOro() {
   return g;
 }
 
-const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggGatto, telefono: oggTelefono, moka: oggMoka, tromba: oggTromba, disco: oggDiscoOro };
+// Frankie vero: modello 3D generato da una sua foto (img/frankie.glb).
+// Se il file non arriva, nel pacco resta il gatto col pelo fatto a mano.
+const modelloFrankie = new GLTFLoader().loadAsync("img/frankie.glb").then((gltf) => {
+  const m = gltf.scene;
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeVertexNormals();
+    o.material.roughness = 0.95;
+    o.material.metalness = 0;
+    o.material.flatShading = false;
+    o.material.needsUpdate = true;
+  });
+  const box = new THREE.Box3().setFromObject(m);
+  const centro = box.getCenter(new THREE.Vector3());
+  const lato = Math.max(...box.getSize(new THREE.Vector3()).toArray());
+  m.position.sub(centro);
+  const contenitore = new THREE.Group();
+  contenitore.add(m);
+  contenitore.scale.setScalar(1.25 / lato);
+  return contenitore;
+});
+
+function oggFrankie() {
+  const g = new THREE.Group();
+  const corpo = new THREE.Group();
+  g.add(corpo);
+  let pronto = false;
+  modelloFrankie.then(
+    (m) => {
+      corpo.add(m.clone());
+      pronto = true;
+    },
+    () => {
+      const riserva = oggGatto();
+      g.remove(corpo);
+      g.add(riserva);
+      Object.assign(g.userData, riserva.userData);
+    }
+  );
+  let attivoDa = -10;
+  let attivoFino = 0;
+  g.userData.attiva = (secondi) => {
+    attivoDa = performance.now() / 1000;
+    attivoFino = attivoDa + secondi;
+  };
+  g.userData.oscilla = true;
+  g.userData.anima = (t) => {
+    if (!pronto) return;
+    const ora = performance.now() / 1000;
+    // Respiro lento.
+    const respiro = Math.sin(t * 2.2) * 0.012;
+    // Quando miagola fa un piccolo saltello, poi si riassesta.
+    const dt = ora - attivoDa;
+    const salto = ora < attivoFino && dt < 0.7 ? Math.sin((dt / 0.7) * Math.PI) : 0;
+    corpo.position.y = salto * 0.12;
+    corpo.scale.set(1 - respiro * 0.5 - salto * 0.04, 1 + respiro + salto * 0.08, 1 - respiro * 0.5 - salto * 0.04);
+    corpo.rotation.z = Math.sin(t * 0.6) * 0.03;
+  };
+  return g;
+}
+
+const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggFrankie, telefono: oggTelefono, moka: oggMoka, tromba: oggTromba, disco: oggDiscoOro };
 
 // Miagolio sintetico: due oscillatori che salgono e scendono dentro filtri a "vocale" (i-a-o).
 function suonoMiao(quando = 0, durata = 0.75, alto = 1) {
