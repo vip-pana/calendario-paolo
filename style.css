@@ -683,14 +683,20 @@ body.dentro .firma { opacity: 1; transform: none; }
 @keyframes kaffeBuio { from { opacity: 0; } to { opacity: 1; } }
 @keyframes kaffeVia { to { opacity: 0; } }
 .kaffe-mano {
-  width: clamp(90px, 14vw, 150px);
+  width: clamp(110px, 17vw, 180px);
   transform-origin: 50% 90%;
   filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6));
 }
-/* La mano "ad artiglio" di Paolo: dita che si muovono piano, in attesa. */
-.kaffe-mano .contorno { stroke: #6b3a22; stroke-width: 20; fill: #6b3a22; }
-.kaffe-mano .pelle { stroke: #f2c9a8; stroke-width: 14; fill: #f2c9a8; }
-.kaffe-mano path.contorno, .kaffe-mano path.pelle { fill: none; }
+/* La mano "ad artiglio" di Paolo: ogni falange piega dalla sua nocca, dito per dito. */
+.kaffe-mano { overflow: visible; }
+.kaffe-mano .pelle { stroke: #f0c3a0; stroke-linecap: round; fill: none; }
+.kaffe-mano .ruga { stroke: #c98d6a; stroke-width: 2.2; stroke-linecap: round; fill: none; opacity: 0.8; }
+.kaffe-mano .giunto { transform: rotate(var(--p)); }
+.kaffe.suspense .kaffe-mano .giunto { animation: flette 0.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.12s); }
+@keyframes flette {
+  from { transform: rotate(calc(var(--p) * 0.55)); }
+  to { transform: rotate(var(--p)); }
+}
 .kaffe.suspense .kaffe-mano { animation: artiglio 0.6s ease-in-out infinite alternate; }
 .kaffe.rivela .kaffe-mano { animation: artiglioFinale 0.5s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes artiglio {
