@@ -104,10 +104,10 @@ const CONTENUTI = [
     tipo: "paolo",
     titolo: "Down by the Riverside",
     oggetto: "tromba",
-    youtube: "2ih3kVkk5_Q",
-    link: "https://www.youtube.com/watch?v=2ih3kVkk5_Q",
+    youtube: "ivhOm2HWFPY",
+    link: "https://www.youtube.com/watch?v=ivhOm2HWFPY",
     testo:
-      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Louis Armstrong, con la sua tromba e la sua voce inconfondibile. Alza il volume e guarda la tromba nel pacco.",
+      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Willie Jones. Alza il volume e guarda la tromba nel pacco.",
   },
   {
     giorno: 14,
