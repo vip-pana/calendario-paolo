@@ -19,30 +19,41 @@ await pausa();
    Configurazione e stato
    ===================================================================== */
 
-const ANNO = 2026;
-const CHIAVE = "paolo-avvento-3d-" + ANNO;
+const CHIAVE = "paolo-pianoforte";
 const anteprima = new URLSearchParams(location.search).has("anteprima");
 const tocco = matchMedia("(pointer: coarse)").matches;
 
-// Ordine dei regali sulla giostra (il 24 sta da solo sopra il pianoforte).
-const ORDINE = [7, 1, 18, 12, 3, 15, 21, 9, 5, 16, 11, 2, 19, 14, 22, 6, 10, 20, 13, 4, 23, 8, 17];
+// Ogni contenuto sta su un tasto. Le 7 voci su Paolo sono i bianchi dell'ottava
+// centrale (Do4-Si4), le 17 curiosità sono i tasti neri dal Do#3 al Re#6.
+const NOMI = ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
+const eNero = (m) => [1, 3, 6, 8, 10].includes(m % 12);
+const nomeNota = (m) => NOMI[m % 12];
+const ottava = (m) => Math.floor(m / 12) - 1;
+const MIDI_DA = 48, MIDI_A = 95; // le quattro ottave della tastiera in basso
+const FINALE = 24; // il messaggio di Marta: si apre dopo le altre note di Paolo
+
+const giorniDi = (tipo) => CONTENUTI.filter((c) => c.tipo === tipo).map((c) => c.giorno).sort((a, b) => a - b);
+const DI_PAOLO = giorniDi("paolo");
+const tastoDi = new Map(); // giorno -> nota MIDI
+DI_PAOLO.forEach((g, i) => tastoDi.set(g, [60, 62, 64, 65, 67, 69, 71][i]));
+const neri = Array.from({ length: MIDI_A - MIDI_DA + 1 }, (_, i) => MIDI_DA + i).filter(eNero);
+giorniDi("musica").forEach((g, i) => tastoDi.set(g, neri[i]));
+const giornoDi = new Map([...tastoDi].map(([g, m]) => [m, g])); // nota MIDI -> giorno
 
 const aperti = new Set(JSON.parse(localStorage.getItem(CHIAVE) || "[]"));
 const salva = () => localStorage.setItem(CHIAVE, JSON.stringify([...aperti]));
-// Il calendario si regala dopo il 24: tutti i regali sono apribili da subito
-// e non c'è un "regalo di oggi".
-const sbloccato = () => true;
-const eOggi = () => false;
-const giorniMancanti = (g) => Math.ceil((new Date(ANNO, 11, g) - new Date()) / 864e5);
+const mancanoPrimaDelFinale = () => DI_PAOLO.filter((g) => g !== FINALE && !aperti.has(g)).length;
+const bloccato = (g) => g === FINALE && !aperti.has(g) && mancanoPrimaDelFinale() > 0;
 const voce = (g) => CONTENUTI.find((c) => c.giorno === g);
 const $ = (s) => document.querySelector(s);
 
 const stato = {
   dentro: false,
   aperto: null, // giorno della scheda aperta
-  ritorno: null, // posizione della camera prima di aprire un regalo
-  giostraFerma: false,
-  hover: null,
+  ritorno: null, // posizione della camera prima di aprire un tasto
+  turno: 0, // cambia a ogni apertura e chiusura: annulla le azioni rimaste in coda
+  finaleDaAnnunciare: false,
+  dock: 0, // quanto l'inquadratura si alza per la tastiera in basso
   spostamento: 0, // sposta l'inquadratura quando c'è la scheda
   melodia: false,
 };
@@ -91,8 +102,8 @@ controls.autoRotateSpeed = 0.5;
 function vistaIniziale() {
   const verticale = innerWidth / innerHeight < 0.85;
   return {
-    pos: verticale ? new THREE.Vector3(6.4, 4.6, 12.8) : new THREE.Vector3(3.5, 2.3, 5.4),
-    target: new THREE.Vector3(0, 1.45, 0),
+    pos: verticale ? new THREE.Vector3(3.6, 3.1, 7.4) : new THREE.Vector3(3.5, 2.3, 5.4),
+    target: new THREE.Vector3(0, verticale ? 1.05 : 1.2, 0),
   };
 }
 
@@ -146,18 +157,6 @@ try {
 } catch (_) {}
 caricamento.passo(0.45);
 await pausa();
-
-function texNumero(n, colore) {
-  return texCanvas(256, 256, (x) => {
-    x.font = '800 150px "Playfair Display", Georgia, serif';
-    x.textAlign = "center";
-    x.textBaseline = "middle";
-    x.shadowColor = "rgba(0,0,0,.75)";
-    x.shadowBlur = 20;
-    x.fillStyle = colore;
-    x.fillText(String(n), 128, 136);
-  });
-}
 
 const TEX_NOTE = ["♪", "♫", "♩", "♬"].map((c) =>
   texCanvas(128, 128, (x) => {
@@ -249,7 +248,7 @@ scene.add(pavimento);
 
 const palco = new THREE.Mesh(
   new THREE.CylinderGeometry(4.3, 4.45, PALCO, 128),
-  new THREE.MeshPhysicalMaterial({ color: 0x0d0e15, roughness: 0.22, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.15 })
+  new THREE.MeshPhysicalMaterial({ color: 0x0d0e15, roughness: 0.5, metalness: 0.1, clearcoat: 0.12, clearcoatRoughness: 0.4 })
 );
 palco.position.y = PALCO / 2;
 palco.receiveShadow = true;
@@ -428,7 +427,7 @@ function estrudi(forma, profondita, smusso = true) {
 
 const tasti = new Map();
 const listaTasti = [];
-const midiGiorno = (g) => 48 + 12 * Math.floor((g - 1) / 7) + [0, 2, 4, 5, 7, 9, 11][(g - 1) % 7];
+
 
 const pianoforte = (() => {
   const piano = new THREE.Group();
@@ -723,7 +722,7 @@ function aggiornaNote(dt, t) {
 }
 
 /* =====================================================================
-   Oggetti musicali dentro i regali
+   Oggetti che escono dal pianoforte
    ===================================================================== */
 
 const texSolchi = texCanvas(512, 512, (x) => {
@@ -746,11 +745,6 @@ const MAT = {
   legno: new THREE.MeshPhysicalMaterial({ color: 0x6b3219, roughness: 0.35, clearcoat: 0.9 }),
   verde: new THREE.MeshStandardMaterial({ color: 0x1f6b3e, roughness: 0.4 }),
   solchi: new THREE.MeshPhysicalMaterial({ map: texSolchi, roughness: 0.3, clearcoat: 1 }),
-  velluto: new THREE.MeshStandardMaterial({ color: 0x1c0c10, roughness: 1 }),
-  velina: [
-    new THREE.MeshStandardMaterial({ color: 0xe8cf8f, roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide }),
-    new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.8, side: THREE.DoubleSide }),
-  ],
 };
 
 const pezzo = (geo, mat, x = 0, y = 0, z = 0) => {
@@ -758,27 +752,6 @@ const pezzo = (geo, mat, x = 0, y = 0, z = 0) => {
   m.position.set(x, y, z);
   return m;
 };
-
-// Fogli di carta velina stropicciati che spuntano dal bordo.
-function cartaVelina(s, h, seme) {
-  const g = new THREE.Group();
-  let r = seme * 9301 + 49297;
-  const caso = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
-  const mat = MAT.velina[seme % 2];
-  for (let i = 0; i < 7; i++) {
-    const geo = new THREE.PlaneGeometry(s * 0.55, s * 0.4, 5, 4);
-    const pos = geo.attributes.position;
-    for (let k = 0; k < pos.count; k++) pos.setZ(k, (caso() - 0.5) * s * 0.09);
-    geo.computeVertexNormals();
-    const foglio = new THREE.Mesh(geo, mat);
-    const a = (i / 7) * Math.PI * 2 + caso() * 0.4;
-    foglio.position.set(Math.cos(a) * s * 0.24, h * 0.86, Math.sin(a) * s * 0.24);
-    foglio.rotation.order = "YXZ";
-    foglio.rotation.set(-(0.45 + caso() * 0.4), -a + Math.PI / 2, (caso() - 0.5) * 0.5);
-    g.add(foglio);
-  }
-  return g;
-}
 
 function oggNota() {
   const g = new THREE.Group();
@@ -1321,7 +1294,7 @@ function oggGatto() {
   let attivoFino = 0;
   let prossimoBattito = 2;
   g.userData.attiva = (secondi) => (attivoFino = performance.now() / 1000 + secondi);
-  g.userData.oscilla = true; // guarda verso chi apre il regalo invece di girare
+  g.userData.oscilla = true; // guarda verso chi guarda invece di girare
   g.userData.anima = (t) => {
     const attivo = performance.now() / 1000 < attivoFino;
     materialiPelo.forEach((m) => (m.userData.uni.uTempo.value = t * (attivo ? 2.5 : 1)));
@@ -1906,7 +1879,7 @@ function oggDiscoOro() {
 }
 
 // Frankie vero: modello 3D generato da una sua foto (img/frankie.glb).
-// Se il file non arriva, nel pacco resta il gatto col pelo fatto a mano.
+// Se il file non arriva, al suo posto c'è il gatto col pelo fatto a mano.
 const modelloFrankie = new GLTFLoader().loadAsync("img/frankie.glb").then((gltf) => {
   const m = gltf.scene;
   m.traverse((o) => {
@@ -2140,6 +2113,7 @@ function accendiPhon(reg, durata = 3.4) {
 
 // "Kaffehh?": rullo di tamburi che cresce, poi la domanda, poi la moka che gorgoglia.
 const SUSPENSE_CAFFE = 2.4;
+const VOCE_CAFFE = 3; // quanto dura img/caffe-voce.m4a
 
 function rulloTamburi(durata) {
   if (!actx) return;
@@ -2195,10 +2169,10 @@ function gorgoglioMoka(quando) {
   }
 }
 
-// La voce: un file audio già pronto ("Kaffeeeh?" con voce tedesca), suonato con
+// La voce: una registrazione (img/caffe-voce.m4a), suonata con
 // Web Audio. La sintesi vocale del browser resta solo come ripiego: su iPhone
 // funziona solo se chiamata nel momento esatto del tocco, e qui arriva dopo la suspense.
-const fileVoceKaffe = fetch("img/kaffe-voce.m4a").then((r) => r.arrayBuffer()).catch(() => null);
+const fileVoceKaffe = fetch("img/caffe-voce.m4a").then((r) => r.arrayBuffer()).catch(() => null);
 let voceKaffe = null;
 function preparaVoceKaffe() {
   if (!voceKaffe && actx) voceKaffe = fileVoceKaffe.then((dati) => (dati ? actx.decodeAudioData(dati.slice(0)) : null)).catch(() => null);
@@ -2211,7 +2185,7 @@ async function diciKaffe() {
     const voce = actx.createBufferSource();
     voce.buffer = buffer;
     const gn = actx.createGain();
-    gn.gain.value = 1.4;
+    gn.gain.value = 1;
     voce.connect(gn).connect(master);
     voce.start();
     return;
@@ -2229,7 +2203,7 @@ function momentoCaffe(reg) {
   if (caffeInCorso) return;
   caffeInCorso = true;
   avviaAudio();
-  abbassaMusica(SUSPENSE_CAFFE + 3);
+  abbassaMusica(SUSPENSE_CAFFE + VOCE_CAFFE + 1.5);
   rulloTamburi(SUSPENSE_CAFFE);
   preparaVoceKaffe(); // la decodifica avviene durante la suspense
   reg?.userData.oggetto.userData.attiva?.();
@@ -2248,14 +2222,14 @@ function momentoCaffe(reg) {
     scritta.classList.remove("suspense");
     scritta.classList.add("rivela");
     diciKaffe();
-    gorgoglioMoka(0.6);
+    gorgoglioMoka(VOCE_CAFFE - 0.1);
   });
-  gsap.delayedCall(SUSPENSE_CAFFE + 1.9, () => {
+  gsap.delayedCall(SUSPENSE_CAFFE + VOCE_CAFFE, () => {
     const versoCornice = posizioneQuadretto(oggetto, quadretto);
     gsap.to(quadretto, { ...(versoCornice || { scale: 0.2, opacity: 0 }), duration: 0.7, ease: "power3.inOut" });
   });
-  gsap.delayedCall(SUSPENSE_CAFFE + 2.4, () => scritta.classList.add("via"));
-  gsap.delayedCall(SUSPENSE_CAFFE + 3, () => {
+  gsap.delayedCall(SUSPENSE_CAFFE + VOCE_CAFFE + 0.5, () => scritta.classList.add("via"));
+  gsap.delayedCall(SUSPENSE_CAFFE + VOCE_CAFFE + 1.1, () => {
     scritta.hidden = true;
     caffeInCorso = false;
   });
@@ -2281,7 +2255,7 @@ function posizioneQuadretto(oggetto, el) {
   return { x: (x0 + x1) / 2 - cx, y: (y0 + y1) / 2 - cy, scale: Math.max(x1 - x0, y1 - y0) / sc, rotation: -4 };
 }
 
-// Il suono e l'animazione speciale di un regalo (phon, miagolio, notifica).
+// Il suono e l'animazione speciale di un tasto (phon, miagolio, notifica).
 const EFFETTI = {
   phon: { pulsante: "Accendi il phon", via: (reg) => accendiPhon(reg) },
   miao: {
@@ -2334,180 +2308,80 @@ caricamento.passo(0.7);
 await pausa();
 
 /* =====================================================================
-   I 24 regali
+   Le sorprese: oggetti che escono dalla cassa del pianoforte
    ===================================================================== */
 
-const PALETTE = [
-  { scatola: 0x8e1526, nastro: 0xe2bd6b },
-  { scatola: 0x0e4a37, nastro: 0xe2bd6b },
-  { scatola: 0xefe6d2, nastro: 0x9b1424 },
-  { scatola: 0x16224a, nastro: 0xd9b26a },
-  { scatola: 0xc08f3a, nastro: 0x6e0f1c },
-];
+const DENTRO = new THREE.Vector3(0.4, 1.12, 0.1); // sopra le corde, sotto il coperchio
+const FUORI = new THREE.Vector3(0.35, 2.05, 1.15); // davanti al coperchio
+const DIREZIONE = new THREE.Vector3(0.45, 0, 1).normalize(); // da dove guarda la camera
+const LATO = 0.4;
+const sorprese = new Map();
 
-const regali = [];
-const giostra = new THREE.Group();
-scene.add(giostra);
-
-function coloreNumero(g) {
-  if (aperti.has(g)) return "#ffe1a0";
-  return sbloccato(g) ? "#f7ebcc" : "rgba(190,180,160,.42)";
-}
-
-function creaRegalo(giorno, indice) {
-  const p = PALETTE[indice % PALETTE.length];
-  const s = giorno === 24 ? 0.62 : 0.34 + ((giorno * 37) % 7) * 0.012;
-  const h = s * 0.82;
-
-  const matScatola = new THREE.MeshPhysicalMaterial({ color: p.scatola, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 });
-  const matNastro = new THREE.MeshPhysicalMaterial({
-    color: p.nastro,
-    roughness: 0.28,
-    metalness: 0.55,
-    sheen: 1,
-    sheenColor: new THREE.Color(p.nastro),
-  });
-
+// L'oggetto si costruisce la prima volta che serve.
+function trovaSorpresa(g) {
+  if (sorprese.has(g)) return sorprese.get(g);
   const radice = new THREE.Group();
-  const interno = new THREE.Group();
-  interno.position.y = -h / 2;
-  radice.add(interno);
-
-  // Scatola cava: fondo e quattro pareti, fuori il colore del regalo, dentro velluto scuro.
-  const sp = s * 0.035;
-  const facce = (internaIdx) => {
-    const arr = Array(6).fill(matScatola);
-    arr[internaIdx] = MAT.velluto;
-    return arr;
-  };
-  const parete = (w, hh, d, x, y, z, internaIdx) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), facce(internaIdx));
-    m.position.set(x, y, z);
-    interno.add(m);
-  };
-  // Ordine delle facce di BoxGeometry: +x, -x, +y, -y, +z, -z
-  parete(s, sp, s, 0, sp / 2, 0, 2);
-  parete(s, h, sp, 0, h / 2, s / 2 - sp / 2, 5);
-  parete(s, h, sp, 0, h / 2, -s / 2 + sp / 2, 4);
-  parete(sp, h, s - 2 * sp, s / 2 - sp / 2, h / 2, 0, 1);
-  parete(sp, h, s - 2 * sp, -s / 2 + sp / 2, h / 2, 0, 0);
-
-  // Nastro che gira all'esterno: sulle quattro pareti e sotto il fondo.
-  const sn = 0.004;
-  const ln = s * 0.16;
-  const nastro = (w, hh, d, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), matNastro);
-    m.position.set(x, y, z);
-    interno.add(m);
-  };
-  nastro(ln, h, sn, 0, h / 2, s / 2 + sn / 2);
-  nastro(ln, h, sn, 0, h / 2, -s / 2 - sn / 2);
-  nastro(sn, h, ln, s / 2 + sn / 2, h / 2, 0);
-  nastro(sn, h, ln, -s / 2 - sn / 2, h / 2, 0);
-  nastro(ln, sn, s, 0, -sn / 2, 0);
-  nastro(s, sn, ln, 0, -sn / 2, 0);
-
-  interno.add(cartaVelina(s, h, giorno));
-
-  const coperchio = new THREE.Group();
-  coperchio.position.y = h;
-  const lc = new THREE.Mesh(new THREE.BoxGeometry(s * 1.08, s * 0.2, s * 1.08), matScatola);
-  lc.position.y = s * 0.1;
-  const ln1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.09, s * 0.205, s * 0.16), matNastro);
-  ln1.position.y = s * 0.1;
-  const ln2 = ln1.clone();
-  ln2.rotation.y = Math.PI / 2;
-  const fiocco = new THREE.Group();
-  fiocco.position.y = s * 0.2;
-  const geoAnsa = new THREE.TorusGeometry(s * 0.14, s * 0.038, 12, 32);
-  const a1 = new THREE.Mesh(geoAnsa, matNastro);
-  a1.position.set(-s * 0.12, s * 0.09, 0);
-  a1.rotation.set(0, 0.35, 0.55);
-  const a2 = new THREE.Mesh(geoAnsa, matNastro);
-  a2.position.set(s * 0.12, s * 0.09, 0);
-  a2.rotation.set(0, -0.35, -0.55);
-  const nodo = new THREE.Mesh(new THREE.SphereGeometry(s * 0.065, 16, 12), matNastro);
-  nodo.position.y = s * 0.04;
-  fiocco.add(a1, a2, nodo);
-  coperchio.add(lc, ln1, ln2, fiocco);
-  interno.add(coperchio);
-
-  const oggetto = oggettoMusicale(giorno);
+  const s = g === FINALE ? 0.5 : LATO;
+  const oggetto = oggettoMusicale(g);
+  oggetto.userData.scala = s * 0.78;
   oggetto.scale.setScalar(0.001);
-  oggetto.userData.scala = s * (giorno === 24 ? 0.85 : 0.78);
-  oggetto.position.y = h * 0.45;
-  interno.add(oggetto);
-
   const alone = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: texAlone, color: 0xffcf7a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
   );
   alone.scale.setScalar(s * 4.2);
-  alone.position.y = h * 0.6;
-  interno.add(alone);
-
-  const etichetta = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: texNumero(giorno, coloreNumero(giorno)), transparent: true, depthWrite: false, fog: false })
-  );
-  etichetta.scale.setScalar(s * 0.85);
-  etichetta.position.y = h + s * 1.95;
-  interno.add(etichetta);
-
+  radice.add(oggetto, alone);
   radice.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
-
-  radice.userData = {
-    giorno,
-    s,
-    h,
-    coperchio,
-    oggetto,
-    alone,
-    etichetta,
-    fase: indice * 1.7,
-    scala: 1,
-    oggi: eOggi(giorno),
-  };
-  if (aperti.has(giorno)) posaAperto(radice);
+  radice.position.copy(DENTRO);
+  radice.rotation.y = Math.atan2(DIREZIONE.x, DIREZIONE.z);
+  radice.visible = false;
+  radice.userData = { giorno: g, s, oggetto, alone, fase: g * 1.7 };
+  scene.add(radice);
+  sorprese.set(g, radice);
   return radice;
 }
 
-function posaAperto(reg) {
-  const u = reg.userData;
-  u.coperchio.position.set(0, u.h + u.s * 0.53, -u.s * 0.6);
-  u.coperchio.rotation.set(-1.75, 0, 0);
-  u.oggetto.scale.setScalar(u.oggetto.userData.scala);
-  u.oggetto.position.y = u.h + u.s * 0.62;
-  u.alone.material.opacity = 0.32;
+function fermaSorpresa(reg) {
+  gsap.killTweensOf([reg.position, reg.userData.oggetto.scale, reg.userData.alone.material]);
 }
 
-function aggiornaEtichetta(reg) {
-  const u = reg.userData;
-  u.etichetta.material.map.dispose();
-  u.etichetta.material.map = texNumero(u.giorno, coloreNumero(u.giorno));
+function esceSorpresa(reg) {
+  const { oggetto, alone } = reg.userData;
+  const k = oggetto.userData.scala;
+  fermaSorpresa(reg);
+  reg.visible = true;
+  reg.position.copy(DENTRO);
+  oggetto.scale.setScalar(0.001);
+  esplosione(DENTRO.clone(), 110, 1.9, 1.7);
+  // Prima sale e viene avanti, poi si ferma davanti a chi guarda.
+  gsap.to(reg.position, { z: FUORI.z, x: FUORI.x, duration: 1.1, ease: "power2.inOut" });
+  gsap.to(reg.position, { y: FUORI.y, duration: 1.1, ease: "back.out(1.3)" });
+  gsap.to(oggetto.scale, { x: k, y: k, z: k, duration: 1.2, delay: 0.1, ease: "elastic.out(1, 0.6)" });
+  gsap.to(alone.material, { opacity: 0.32, duration: 0.8 });
 }
 
-ORDINE.forEach((giorno, k) => {
-  const reg = creaRegalo(giorno, k);
-  // Spirale: due giri intorno al pianoforte, salendo.
-  const ang = (k / ORDINE.length) * Math.PI * 4 + (k % 2) * 0.25;
-  const r = 3.2 + (k % 3) * 0.35;
-  const y = 1.7 + (k / ORDINE.length) * 2.0;
-  reg.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
-  reg.userData.baseY = y;
-  reg.userData.orientamento = Math.atan2(reg.position.x, reg.position.z);
-  giostra.add(reg);
-  regali.push(reg);
-});
+function rientraSorpresa(reg) {
+  const { oggetto, alone } = reg.userData;
+  fermaSorpresa(reg);
+  gsap.to(reg.position, { x: DENTRO.x, y: DENTRO.y, z: DENTRO.z, duration: 0.8, ease: "power2.inOut" });
+  gsap.to(alone.material, { opacity: 0, duration: 0.6 });
+  gsap.to(oggetto.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.8, ease: "power2.in", onComplete: () => (reg.visible = false) });
+}
 
-const regalo24 = creaRegalo(24, 0);
-regalo24.position.set(0, 4.3, -0.6);
-regalo24.userData.baseY = 4.3;
-regalo24.userData.orientamento = 0.6;
-scene.add(regalo24);
-regali.push(regalo24);
-
-const trovaRegalo = (g) => regali.find((r) => r.userData.giorno === g);
+// Dopo l'ingresso prepara gli oggetti di Paolo uno alla volta, nei momenti liberi,
+// così il primo tocco non fa scattare la scena.
+function preparaSorprese() {
+  const coda = DI_PAOLO.filter((g) => !sorprese.has(g));
+  const prossima = () => {
+    const g = coda.shift();
+    if (g === undefined) return;
+    if (stato.aperto === null) trovaSorpresa(g);
+    else coda.push(g);
+    setTimeout(prossima, 700);
+  };
+  prossima();
+}
 
 /* =====================================================================
    Tasti, melodia
@@ -2531,10 +2405,11 @@ function premiTasto(midi, durata = 0.2, conNota = true) {
   }
 }
 
+// I tasti con una sorpresa si vedono da subito; quelli scoperti restano più accesi.
 function aggiornaTastiGiorni() {
-  for (let g = 1; g <= 24; g++) {
-    const t = tasti.get(midiGiorno(g));
-    t.userData.base = aperti.has(g) ? 0.32 : 0;
+  for (const [g, m] of tastoDi) {
+    const t = tasti.get(m);
+    t.userData.base = aperti.has(g) ? 0.75 : bloccato(g) ? 0 : 0.28;
     t.material.emissiveIntensity = t.userData.base;
   }
 }
@@ -2714,7 +2589,7 @@ function fermaMusica(sfumatura = 0.6) {
   g.linearRampToValueAtTime(0, actx.currentTime + sfumatura);
 }
 
-// Abbassa la musica per un attimo, così si sente la nota del regalo.
+// Abbassa la musica per un attimo, così si sente la nota suonata.
 function abbassaMusica(durata = 2.8) {
   if (musica.ferma || !actx) return;
   const g = musica.bus.gain;
@@ -2743,7 +2618,8 @@ await pausa();
 const scheda = $("#scheda");
 const etichettaHover = $("#etichetta");
 const avviso = $("#avviso");
-const progresso = $("#progresso");
+const scorri = $("#scorri");
+const mappa = $("#mappa");
 
 function mostraAvviso(testo, ms = 2800) {
   avviso.textContent = testo;
@@ -2752,28 +2628,80 @@ function mostraAvviso(testo, ms = 2800) {
   mostraAvviso.timer = setTimeout(() => avviso.classList.remove("visibile"), ms);
 }
 
+/* ---------- La tastiera in basso ---------- */
+
+const pulsanti = new Map(); // nota MIDI -> pulsante
+
+function costruisciTastiera() {
+  const fila = $("#tasti");
+  for (let base = MIDI_DA; base <= MIDI_A; base += 12) {
+    const o = document.createElement("div");
+    o.className = "ottava";
+    const m = document.createElement("button");
+    m.className = "mappa-ottava";
+    m.setAttribute("aria-label", `Vai all'ottava ${ottava(base)}`);
+    m.addEventListener("click", () => vaiOttava((base - MIDI_DA) / 12));
+    let bianchi = 0;
+    for (let midi = base; midi < base + 12; midi++) {
+      const b = document.createElement("button");
+      const nero = eNero(midi);
+      b.className = nero ? "tasto nero" : "tasto";
+      if (nero) b.style.left = `${(bianchi / 7) * 100}%`;
+      else bianchi++;
+      if (DI_PAOLO.includes(giornoDi.get(midi))) b.dataset.nome = nomeNota(midi);
+      b.addEventListener("click", () => suonaTasto(midi));
+      o.appendChild(b);
+      pulsanti.set(midi, b);
+      const punto = document.createElement("i");
+      punto.dataset.midi = midi;
+      if (nero) punto.className = "nero";
+      m.appendChild(punto);
+    }
+    fila.appendChild(o);
+    mappa.appendChild(m);
+  }
+  scorri.addEventListener("scroll", aggiornaMappa, { passive: true });
+}
+
+function vaiOttava(i, morbido = true) {
+  scorri.scrollTo({ left: (scorri.scrollWidth / 4) * i, behavior: morbido ? "smooth" : "instant" });
+}
+
+// Segna sulla mappa le ottave visibili in questo momento.
+function aggiornaMappa() {
+  const largo = scorri.scrollWidth / 4;
+  [...mappa.children].forEach((m, i) => {
+    const visto = Math.min(scorri.scrollLeft + scorri.clientWidth, largo * (i + 1)) - Math.max(scorri.scrollLeft, largo * i);
+    m.classList.toggle("vista", visto > largo * 0.5);
+  });
+}
+
 function disegnaProgresso() {
-  progresso.innerHTML = "";
-  for (let g = 1; g <= 24; g++) {
-    const b = document.createElement("button");
-    b.className = "p-tasto";
-    if (sbloccato(g)) b.classList.add("libero");
-    if (aperti.has(g)) b.classList.add("aperto");
-    if (eOggi(g) && !aperti.has(g)) b.classList.add("oggi");
-    b.title = `${g} dicembre`;
-    b.setAttribute("aria-label", `Regalo del ${g} dicembre`);
-    b.addEventListener("click", () => apriGiorno(g));
-    progresso.appendChild(b);
+  for (const [midi, b] of pulsanti) {
+    const g = giornoDi.get(midi);
+    const punto = mappa.querySelector(`[data-midi="${midi}"]`);
+    let detto = `${nomeNota(midi)} ${ottava(midi)}`;
+    if (g !== undefined) {
+      const aperto = aperti.has(g), chiuso = bloccato(g);
+      for (const el of [b, punto]) {
+        el.classList.toggle("speciale", !aperto && !chiuso);
+        el.classList.toggle("aperto", aperto);
+        el.classList.toggle("bloccato", chiuso);
+      }
+      detto += aperto ? `, ${voce(g).titolo}` : chiuso ? ", l'ultima nota" : ", una sorpresa da scoprire";
+    }
+    b.setAttribute("aria-label", detto);
   }
   const n = aperti.size;
   $("#conteggio").textContent =
-    n === 24 ? "Tutti i regali aperti. Buon Natale, Paolo!" : n === 0 ? "Nessun regalo aperto, per ora" : `${n} regal${n === 1 ? "o aperto" : "i aperti"} su 24`;
+    n === tastoDi.size ? "Hai suonato tutte le sorprese. Buon Natale, Paolo!" : n === 0 ? "Suona un tasto illuminato" : `${n} sorpres${n === 1 ? "a scoperta" : "e scoperte"} su ${tastoDi.size}`;
 }
 
 function compilaScheda(g) {
   const v = voce(g);
-  $("#s-numero").textContent = g;
-  $("#s-data").textContent = `${g} dicembre`;
+  const midi = tastoDi.get(g);
+  $("#s-numero").textContent = nomeNota(midi);
+  $("#s-data").textContent = `Ottava ${ottava(midi)}`;
   const tipo = $("#s-tipo");
   tipo.textContent = v.tipo === "paolo" ? "Su Paolo" : "Musica";
   tipo.className = "s-tipo a " + v.tipo;
@@ -2789,7 +2717,7 @@ function compilaScheda(g) {
   // Brano da YouTube: il lettore si carica solo quando si preme "Ascolta qui".
   if (stato.brano !== idBrano(v)) fermaBrano();
   $("#s-ascolta").hidden = !idBrano(v) || stato.brano === idBrano(v);
-  $("#s-melodia").hidden = g !== 24;
+  $("#s-melodia").hidden = g !== FINALE;
   const effetto = EFFETTI[v.suono];
   $("#s-phon").hidden = !effetto;
   if (effetto) $("#s-phon").textContent = effetto.pulsante;
@@ -2799,17 +2727,17 @@ function compilaScheda(g) {
     foto.querySelector("img").src = v.foto;
     foto.querySelector("img").alt = v.fotoAlt || "";
   }
-  $("#s-piaciuto").hidden = g !== 24;
+  $("#s-piaciuto").hidden = g !== FINALE;
 }
 
 function mostraScheda(g) {
   compilaScheda(g);
-  // Il brano parte da solo appena si apre il regalo.
+  // Il brano parte da solo appena si apre la scheda.
   const brano = idBrano(voce(g));
   if (brano && stato.brano !== brano) {
     avviaAudio();
     suonaBrano(voce(g));
-    trovaRegalo(g)?.userData.oggetto.userData.attiva?.(600);
+    trovaSorpresa(g)?.userData.oggetto.userData.attiva?.(600);
   }
   scheda.classList.remove("visibile");
   void scheda.offsetWidth; // fa ripartire le animazioni del testo
@@ -2842,9 +2770,9 @@ function suonaBrano(v) {
     a.addEventListener("play", () => {
       stato.brano = v.audio;
       fermaMusica();
-      trovaRegalo(stato.aperto)?.userData.oggetto.userData.attiva?.(a.duration - a.currentTime || 600);
+      sorprese.get(stato.aperto)?.userData.oggetto.userData.attiva?.(a.duration - a.currentTime || 600);
     });
-    a.addEventListener("pause", () => trovaRegalo(stato.aperto)?.userData.oggetto.userData.attiva?.(0));
+    a.addEventListener("pause", () => sorprese.get(stato.aperto)?.userData.oggetto.userData.attiva?.(0));
     a.addEventListener("ended", () => {
       stato.brano = false;
       avviaMusica();
@@ -2867,18 +2795,28 @@ function fermaBrano() {
 
 function chiudiScheda() {
   if (stato.aperto === null) return;
+  rientraSorpresa(sorprese.get(stato.aperto));
   stato.aperto = null;
+  stato.turno++;
   fermaBrano();
   scheda.classList.remove("visibile");
   scheda.setAttribute("aria-hidden", "true");
   document.body.classList.remove("scheda-aperta");
   gsap.to(stato, { spostamento: 0, duration: 1.2, ease: "power3.inOut" });
   const r = stato.ritorno || vistaIniziale();
-  stato.ritorno = null;
-  volaCamera(r.pos, r.target, 1.6).then(() => {
+  volaCamera(r.pos, r.target, 1.4).then(() => {
+    stato.ritorno = null;
     controls.enabled = true;
-    stato.giostraFerma = false;
   });
+  if (stato.finaleDaAnnunciare) {
+    stato.finaleDaAnnunciare = false;
+    vaiOttava(1);
+    gsap.delayedCall(0.9, () => {
+      if (stato.aperto !== null) return;
+      arpeggio([60, 62, 64, 65, 67, 69], 0.16);
+      mostraAvviso("Si è accesa l'ultima nota: il Si", 5000);
+    });
+  }
 }
 
 /* =====================================================================
@@ -2894,102 +2832,74 @@ function volaCamera(pos, target, durata, ease = "power3.inOut") {
   );
 }
 
-function inquadraRegalo(reg) {
-  const p = reg.getWorldPosition(new THREE.Vector3());
-  // Per i regali della spirale la camera arriva da fuori, così gli altri regali restano dietro.
-  const dir = reg.userData.giorno === 24 ? camera.position.clone().sub(p).setY(0).normalize() : p.clone().setY(0).normalize();
-  const dist = reg.userData.giorno === 24 ? 3.9 : 2.2;
-  const dest = p.clone().add(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, 0.75, 0));
-  return volaCamera(dest, p.clone().add(new THREE.Vector3(0, reg.userData.s * 0.5, 0)), 1.3);
+function inquadraSorpresa(reg) {
+  const dist = reg.userData.giorno === FINALE ? 2.9 : 2.2;
+  const pos = FUORI.clone().addScaledVector(DIREZIONE, dist).add(new THREE.Vector3(0, 0.6, 0));
+  return volaCamera(pos, FUORI.clone(), 1.3);
 }
 
 /* =====================================================================
-   Aprire un regalo
+   Suonare un tasto
    ===================================================================== */
 
-function scuoti(reg) {
-  gsap.fromTo(reg.rotation, { z: 0 }, { z: 0.14, duration: 0.06, yoyo: true, repeat: 5, ease: "sine.inOut", onComplete: () => (reg.rotation.z = 0) });
-}
-
-function animaApertura(reg) {
-  const u = reg.userData;
-  const { s, h } = u;
-  u.inApertura = true;
-  const tl = gsap.timeline({ onComplete: () => (u.inApertura = false) });
-  tl.to(reg.rotation, { z: 0.13, duration: 0.06, yoyo: true, repeat: 7, ease: "sine.inOut" })
-    .set(reg.rotation, { z: 0 })
-    .to(u.coperchio.position, { y: h + s * 1.4, duration: 0.5, ease: "power3.out" })
-    .to(u.coperchio.rotation, { x: -0.9, z: 0.7, duration: 0.5, ease: "power2.out" }, "<")
-    .add(() => {
-      const c = reg.getWorldPosition(new THREE.Vector3());
-      c.y += h * 0.3;
-      esplosione(c);
-    }, "<0.05")
-    .to(u.oggetto.scale, { x: u.oggetto.userData.scala, y: u.oggetto.userData.scala, z: u.oggetto.userData.scala, duration: 1.2, ease: "elastic.out(1, 0.5)" }, "<0.1")
-    .to(u.oggetto.position, { y: h + s * 0.62, duration: 1.0, ease: "power2.out" }, "<")
-    .to(u.alone.material, { opacity: 0.5, duration: 0.6 }, "<")
-    .to(u.coperchio.position, { x: 0, y: h + s * 0.53, z: -s * 0.6, duration: 0.9, ease: "back.out(1.4)" }, "<0.2")
-    .to(u.coperchio.rotation, { x: -1.75, y: 0, z: 0, duration: 0.9, ease: "back.out(1.4)" }, "<")
-    .to(u.alone.material, { opacity: 0.32, duration: 1 });
-  return tl;
-}
-
-function apriGiorno(g) {
-  if (!stato.dentro) return;
-  const reg = trovaRegalo(g);
-  if (!sbloccato(g)) {
-    scuoti(reg);
-    nota(36, 0, 0.8, 0.12);
-    const n = giorniMancanti(g);
-    mostraAvviso(n <= 1 ? `Il ${g} si apre domani. Pazienza!` : `Il ${g} si apre tra ${n} giorni. Pazienza!`);
-    return;
-  }
+function suonaTasto(midi) {
   avviaAudio();
-  const giaAperto = aperti.has(g);
-  abbassaMusica(giaAperto ? 2.2 : 3.4);
-  if (stato.aperto === null) {
-    stato.ritorno = { pos: camera.position.clone(), target: controls.target.clone() };
-  } else {
-    scheda.classList.remove("visibile");
+  const g = giornoDi.get(midi);
+  if (stato.dentro && stato.aperto === null && g !== undefined && !bloccato(g)) return apriTasto(g);
+  nota(midi, 0, 2.4, 0.3);
+  premiTasto(midi, 0.25);
+  illuminaPulsante(midi);
+  abbassaMusica(1.4);
+  if (g !== undefined && bloccato(g)) {
+    const n = mancanoPrimaDelFinale();
+    mostraAvviso(n === 1 ? "Questa è l'ultima: prima manca una nota dorata" : `Questa è l'ultima: prima mancano ${n} note dorate`);
   }
+}
+
+function illuminaPulsante(midi) {
+  const b = pulsanti.get(midi);
+  if (!b) return;
+  b.classList.add("premuto");
+  setTimeout(() => b.classList.remove("premuto"), 220);
+}
+
+function apriTasto(g) {
+  const midi = tastoDi.get(g);
+  const reg = trovaSorpresa(g);
+  const prima = !aperti.has(g);
+  const turno = ++stato.turno;
+  // Le azioni in coda valgono solo se nel frattempo la scheda non è stata chiusa.
+  const dopo = (s, f) => gsap.delayedCall(s, () => stato.turno === turno && f());
+
+  nota(midi, 0, 3, 0.34);
+  nota(midi + 12, 0.02, 2.4, 0.12);
+  premiTasto(midi, 0.5);
+  illuminaPulsante(midi);
+  abbassaMusica(3);
+
+  // Se la camera sta ancora tornando indietro, il punto di ritorno resta quello di prima.
+  stato.ritorno ??= { pos: camera.position.clone(), target: controls.target.clone() };
   stato.aperto = g;
-  stato.giostraFerma = true;
   controls.enabled = false;
   controls.autoRotate = false;
+  canvas.style.cursor = "";
   etichettaHover.classList.remove("visibile");
+  document.body.classList.add("scheda-aperta");
   gsap.to(stato, { spostamento: 1, duration: 1.3, ease: "power3.inOut" });
+  inquadraSorpresa(reg);
 
-  inquadraRegalo(reg);
-  const midi = midiGiorno(g);
-
-  if (!giaAperto) {
+  if (prima) {
     aperti.add(g);
     salva();
-    reg.userData.oggi = false;
-    gsap.delayedCall(0.9, () => {
-      animaApertura(reg);
-      gsap.delayedCall(0.55, () => {
-        nota(midi, 0, 3, 0.34);
-        nota(midi + 12, 0.02, 2.4, 0.12);
-        premiTasto(midi, 0.5);
-        aggiornaEtichetta(reg);
-        aggiornaTastiGiorni();
-        disegnaProgresso();
-        effettoSpeciale(g, reg);
-      });
-      gsap.delayedCall(1.4, () => stato.aperto === g && mostraScheda(g));
-      if (aperti.size === 24) gsap.delayedCall(3.2, suonaMelodia);
-    });
-  } else {
-    gsap.delayedCall(0.9, () => {
-      nota(midi, 0, 2.6, 0.3);
-      premiTasto(midi, 0.4);
-      effettoSpeciale(g, reg);
-      const k = reg.userData.oggetto.userData.scala;
-      gsap.fromTo(reg.userData.oggetto.scale, { x: k * 1.4, y: k * 1.4, z: k * 1.4 }, { x: k, y: k, z: k, duration: 0.8, ease: "elastic.out(1,0.4)" });
-      if (stato.aperto === g) mostraScheda(g);
-    });
+    if (DI_PAOLO.includes(g) && g !== FINALE && !aperti.has(FINALE) && mancanoPrimaDelFinale() === 0) stato.finaleDaAnnunciare = true;
+    aggiornaTastiGiorni();
+    premiTasto(midi, 0.5, false);
+    disegnaProgresso();
   }
+  dopo(0.25, () => esceSorpresa(reg));
+  dopo(1.1, () => effettoSpeciale(g, reg));
+  dopo(1.4, () => mostraScheda(g));
+  if (prima && g === FINALE) dopo(3, suonaMelodia);
 }
 
 /* =====================================================================
@@ -3008,15 +2918,7 @@ function aggiornaPuntatore(e) {
 
 function colpito() {
   raggio.setFromCamera(puntatore, camera);
-  const hr = raggio.intersectObjects(regali, true)[0];
-  const ht = raggio.intersectObjects(listaTasti, false)[0];
-  if (hr && (!ht || hr.distance < ht.distance)) {
-    let o = hr.object;
-    while (o && o.userData.giorno === undefined) o = o.parent;
-    return { regalo: o };
-  }
-  if (ht) return { tasto: ht.object };
-  return null;
+  return raggio.intersectObjects(listaTasti, false)[0]?.object.userData.midi ?? null;
 }
 
 canvas.addEventListener("pointermove", (e) => {
@@ -3033,13 +2935,9 @@ canvas.addEventListener("pointerup", (e) => {
   pressione = null;
   if (spostato > 6) return;
   aggiornaPuntatore(e);
-  const c = colpito();
-  if (c?.regalo) apriGiorno(c.regalo.userData.giorno);
-  else if (c?.tasto) {
-    avviaAudio();
-    nota(c.tasto.userData.midi, 0, 2.4, 0.3);
-    premiTasto(c.tasto.userData.midi, 0.25);
-  } else if (stato.aperto !== null) chiudiScheda();
+  if (stato.aperto !== null) return chiudiScheda();
+  const midi = colpito();
+  if (midi !== null) suonaTasto(midi);
 });
 canvas.addEventListener("pointerleave", () => {
   puntatore.set(-9, -9);
@@ -3047,26 +2945,15 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 function controlloHover() {
-  if (!stato.dentro) return;
-  const c = colpito();
-  const reg = c?.regalo || null;
-  stato.hover = reg;
-  canvas.style.cursor = c ? "pointer" : "grab";
-  if (reg && stato.aperto === null) {
-    const g = reg.userData.giorno;
-    let testo;
-    if (aperti.has(g)) testo = voce(g).titolo;
-    else if (sbloccato(g)) testo = "Aprimi";
-    else {
-      const n = giorniMancanti(g);
-      testo = n <= 1 ? "Si apre domani" : `Si apre tra ${n} giorni`;
-    }
-    etichettaHover.innerHTML = `<b>${g} dicembre</b>${testo}`;
+  if (!stato.dentro || stato.aperto !== null) return;
+  const midi = colpito();
+  const g = midi === null ? undefined : giornoDi.get(midi);
+  canvas.style.cursor = midi !== null ? "pointer" : "grab";
+  if (g !== undefined) {
+    etichettaHover.innerHTML = `<b>${nomeNota(midi)}</b>${aperti.has(g) ? voce(g).titolo : bloccato(g) ? "L'ultima nota" : "Suonami"}`;
     etichettaHover.style.transform = `translate(${mouse.x + 18}px, ${mouse.y + 18}px)`;
-    etichettaHover.classList.add("visibile");
-  } else {
-    etichettaHover.classList.remove("visibile");
   }
+  etichettaHover.classList.toggle("visibile", g !== undefined);
 }
 
 /* =====================================================================
@@ -3278,7 +3165,7 @@ function rispondiSi() {
   avviaAudio();
   abbassaMusica(3);
   arpeggio([60, 64, 67, 72, 76, 79, 84, 88], 0.08, 0.2);
-  const c = regalo24.getWorldPosition(new THREE.Vector3());
+  const c = FUORI.clone();
   [0, 0.35, 0.7].forEach((ritardo, i) =>
     setTimeout(() => esplosione(c.clone().add(new THREE.Vector3((i - 1) * 0.8, 0.3 * i, 0)), 260, 3.4, 2.6), ritardo * 1000)
   );
@@ -3437,13 +3324,38 @@ addEventListener("resize", () => sond.aperto && misuraPhon());
 
 $("#chiudi").addEventListener("click", chiudiScheda);
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  if (sond.aperto) chiudiSondaggio();
-  else chiudiScheda();
+  if (e.key === "Escape") return sond.aperto ? chiudiSondaggio() : chiudiScheda();
+  // Dal computer si suona anche con la tastiera: A S D F G H J sono Do Re Mi Fa Sol La Si.
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !stato.dentro || stato.aperto !== null || sond.aperto) return;
+  const i = ["KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK"].indexOf(e.code);
+  if (i >= 0) suonaTasto(60 + i);
 });
+
+// Su telefono la scheda si chiude trascinando giù la maniglia.
+{
+  const maniglia = $("#maniglia");
+  let da = null;
+  const lascia = (e) => {
+    if (da === null) return;
+    const giu = e.type === "pointerup" ? e.clientY - da : 0;
+    da = null;
+    scheda.style.transition = scheda.style.transform = "";
+    if (giu > 70) chiudiScheda();
+  };
+  maniglia.addEventListener("pointerdown", (e) => {
+    da = e.clientY;
+    maniglia.setPointerCapture(e.pointerId);
+    scheda.style.transition = "none";
+  });
+  maniglia.addEventListener("pointermove", (e) => {
+    if (da !== null) scheda.style.transform = `translateY(${Math.max(0, e.clientY - da)}px)`;
+  });
+  maniglia.addEventListener("pointerup", lascia);
+  maniglia.addEventListener("pointercancel", lascia);
+}
 $("#s-nota").addEventListener("click", () => {
   if (stato.aperto === null) return;
-  const m = midiGiorno(stato.aperto);
+  const m = tastoDi.get(stato.aperto);
   avviaAudio();
   nota(m, 0, 2.6, 0.32);
   premiTasto(m, 0.4);
@@ -3452,10 +3364,10 @@ $("#s-ascolta").addEventListener("click", () => {
   if (stato.aperto === null) return;
   avviaAudio();
   suonaBrano(voce(stato.aperto));
-  trovaRegalo(stato.aperto)?.userData.oggetto.userData.attiva?.(600);
+  sorprese.get(stato.aperto)?.userData.oggetto.userData.attiva?.(600);
 });
 $("#s-phon").addEventListener("click", () => {
-  if (stato.aperto !== null) effettoSpeciale(stato.aperto, trovaRegalo(stato.aperto));
+  if (stato.aperto !== null) effettoSpeciale(stato.aperto, sorprese.get(stato.aperto));
 });
 $("#s-melodia").addEventListener("click", () => {
   avviaAudio();
@@ -3492,11 +3404,11 @@ entra.addEventListener("click", () => {
   controls.autoRotate = false;
   controls.enabled = false;
   const v = vistaIniziale();
+  gsap.to(stato, { dock: 1, duration: 3.6, ease: "power2.inOut" });
   volaCamera(v.pos, v.target, 3.6, "power2.inOut").then(() => {
     controls.enabled = true;
     stato.dentro = true;
-    const oggi = regali.find((r) => r.userData.oggi && !aperti.has(r.userData.giorno));
-    if (oggi) mostraAvviso(`Il regalo di oggi è il numero ${oggi.userData.giorno}`, 4000);
+    preparaSorprese();
   });
   setTimeout(() => arpeggio([48, 52, 55, 60, 64, 67, 72, 76, 79, 84]), 1400);
   setTimeout(avviaMusica, 3600);
@@ -3513,34 +3425,13 @@ function ciclo() {
   const dt = Math.min(orologio.getDelta(), 0.05);
   const t = orologio.elapsedTime;
 
-  if (!stato.giostraFerma && !stato.hover) giostra.rotation.y += dt * 0.07;
-
-  for (const reg of regali) {
-    const u = reg.userData;
-    const salto = u.oggi && !aperti.has(u.giorno) ? 0.16 : 0.07;
-    reg.position.y = u.baseY + Math.sin(t * 0.9 + u.fase) * salto;
-    if (aperti.has(u.giorno)) {
-      // Aperto: smette di girare e mostra il davanti verso l'esterno.
-      const giro = Math.PI * 2;
-      const meta = u.orientamento + giro * Math.round((reg.rotation.y - u.orientamento) / giro);
-      reg.rotation.y = THREE.MathUtils.damp(reg.rotation.y, meta, 3, dt);
-    } else {
-      reg.rotation.y = u.fase + t * (u.giorno === 24 ? 0.12 : 0.22);
-    }
-    const obiettivo = stato.hover === reg ? 1.15 : 1;
-    reg.scale.setScalar(THREE.MathUtils.damp(reg.scale.x, obiettivo, 9, dt));
-    if (!u.inApertura) {
-      if (aperti.has(u.giorno)) {
-        const od = u.oggetto.userData;
-        u.oggetto.rotation.y = od.giro ? od.giro(t) : od.oscilla ? Math.sin(t * 0.7 + u.fase) * 0.45 : t * 0.8 + u.fase;
-        u.oggetto.position.y = u.h + u.s * 0.62 + Math.sin(t * 2 + u.fase) * u.s * 0.05;
-        u.oggetto.userData.anima?.(t);
-      } else if (u.oggi && sbloccato(u.giorno)) {
-        u.alone.material.opacity = 0.35 + 0.3 * Math.sin(t * 3);
-      } else if (u.giorno === 24) {
-        u.alone.material.opacity = 0.18 + 0.08 * Math.sin(t * 1.5);
-      }
-    }
+  for (const reg of sorprese.values()) {
+    if (!reg.visible) continue;
+    const { oggetto, fase, s } = reg.userData;
+    const od = oggetto.userData;
+    oggetto.rotation.y = od.giro ? od.giro(t) : od.oscilla ? Math.sin(t * 0.7 + fase) * 0.45 : t * 0.8 + fase;
+    oggetto.position.y = Math.sin(t * 2 + fase) * s * 0.05;
+    od.anima?.(t);
   }
 
   // Neve
@@ -3561,25 +3452,33 @@ function ciclo() {
   aggiornaScintille(dt);
   aggiornaNote(dt, t);
 
-  // Con la scheda aperta l'inquadratura si sposta per lasciarle spazio
-  if (stato.spostamento > 0.001) {
-    const largo = innerWidth > 760;
-    camera.setViewOffset(
-      innerWidth,
-      innerHeight,
-      largo ? innerWidth * 0.16 * stato.spostamento : 0,
-      largo ? 0 : innerHeight * 0.2 * stato.spostamento,
-      innerWidth,
-      innerHeight
-    );
-  } else if (camera.view?.enabled) camera.clearViewOffset();
+  // L'inquadratura si alza per la tastiera e si sposta per la scheda.
+  const largo = innerWidth > 760;
+  const k = stato.spostamento;
+  camera.setViewOffset(
+    innerWidth,
+    innerHeight,
+    largo ? innerWidth * 0.16 * k : 0,
+    (altezzaDock / 2) * stato.dock * (1 - k) + (largo ? 0 : innerHeight * 0.24 * k),
+    innerWidth,
+    innerHeight
+  );
 
   controls.update();
   composer.render();
   requestAnimationFrame(ciclo);
 }
 
+// Quanto spazio occupa la tastiera in basso (serve anche al CSS per la dedica).
+let altezzaDock = 0;
+function misuraDock() {
+  altezzaDock = $("#barra").offsetHeight;
+  document.documentElement.style.setProperty("--dock", `${altezzaDock}px`);
+  aggiornaMappa();
+}
+
 addEventListener("resize", () => {
+  misuraDock();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -3587,8 +3486,12 @@ addEventListener("resize", () => {
   bloom.setSize(innerWidth, innerHeight);
 });
 
+costruisciTastiera();
 aggiornaTastiGiorni();
 disegnaProgresso();
+new ResizeObserver(misuraDock).observe($("#barra"));
+misuraDock();
+vaiOttava(1, false);
 ciclo();
 
 // Aspetta che la scena sia davvero disegnata prima di dire "pronto".

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Il calendario dell'avvento di Paolo</title>
+  <title>Il pianoforte di Paolo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -24,12 +24,12 @@
 
   <section id="intro">
     <div class="intro-contenuto">
-      <p class="occhiello">Avvento 2026</p>
+      <p class="occhiello">Natale 2026</p>
       <h1>
-        <span class="riga"><span>Il calendario</span></span>
+        <span class="riga"><span>Il pianoforte</span></span>
         <span class="riga"><span>di <em>Paolo</em></span></span>
       </h1>
-      <p class="intro-testo">Ventiquattro regali intorno a un pianoforte. In ognuno c'è una curiosità sulla musica o su di te, e una nota da suonare.</p>
+      <p class="intro-testo">Alcuni tasti sono illuminati: suonali. In ognuno c'è una curiosità sulla musica o su di te. L'ultima nota si accende alla fine.</p>
       <button id="entra" disabled>Accordo il pianoforte…</button>
       <p class="stato-carica" id="stato-carica" role="status" aria-live="polite">Caricamento 0%</p>
       <p class="intro-nota">Alza il volume</p>
@@ -41,7 +41,7 @@
     (() => {
       const pulsante = document.getElementById("entra");
       const stato = document.getElementById("stato-carica");
-      const frasi = ["Accordo il pianoforte…", "Incarto i regali…", "Lucido la tromba…", "Scaldo il phon…", "Metto su la moka…", "Pettino Frankie…", "Accendo le luci…"];
+      const frasi = ["Accordo il pianoforte…", "Spolvero i tasti…", "Lucido la tromba…", "Scaldo il phon…", "Metto su la moka…", "Pettino Frankie…", "Accendo le luci…"];
       const inizio = performance.now();
       let traguardo = 0.12, ultimoTraguardo = inizio, mostrato = 0, pronto = false, frase = 0;
       window.caricamento = {
@@ -72,7 +72,7 @@
 
   <header id="hud">
     <div class="marchio">
-      <span>Avvento 2026</span>
+      <span>Natale 2026</span>
       <strong>per <em>Paolo</em></strong>
     </div>
     <div class="comandi">
@@ -92,9 +92,9 @@
   </header>
 
   <footer id="barra">
-    <div id="progresso" class="progresso" aria-label="Regali"></div>
     <p id="conteggio" class="conteggio"></p>
-    <p class="suggerimento">Trascina per girare intorno al pianoforte. Clicca un regalo per aprirlo. Anche i tasti suonano.</p>
+    <div id="mappa" class="mappa"></div>
+    <div id="scorri" class="scorri"><div id="tasti" class="tasti"></div></div>
   </footer>
 
   <aside id="firma" class="firma" aria-label="Dedica">
@@ -108,6 +108,7 @@
   <div id="etichetta" class="etichetta-hover"></div>
 
   <aside id="scheda" aria-hidden="true" aria-live="polite">
+    <div id="maniglia" class="maniglia" aria-hidden="true"></div>
     <button class="chiudi" id="chiudi" aria-label="Chiudi">
       <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>

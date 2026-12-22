@@ -1,8 +1,10 @@
-// Contenuti del calendario: una voce per giorno.
+// Contenuti del pianoforte: una voce per tasto speciale.
+// giorno è solo un numero che identifica la voce: le voci "paolo" vanno in ordine
+// sui tasti bianchi dell'ottava centrale, le "musica" sui tasti neri (vedi main.js).
 // tipo: "musica" (curiosità musicale) oppure "paolo" (curiosità su Paolo).
 // Le voci con daCompletare: true sono tracce da riscrivere con i tuoi ricordi:
 // sostituisci il testo e togli la riga daCompletare.
-// link è facoltativo: un brano su YouTube/Spotify da far ascoltare quel giorno.
+// link è facoltativo: un brano su YouTube/Spotify da far ascoltare con quel tasto.
 // oggetto e suono sono facoltativi: per ora esiste "phon" (vedi il giorno 19).
 
 const CONTENUTI = [
@@ -27,7 +29,7 @@ const CONTENUTI = [
     oggetto: "disco",
     audio: "img/bella-teo.m4a",
     testo:
-      "Questa non è la canzone di qualcun altro: l'ha scritta Paolo. Si chiama Bella Teo, e in un calendario pieno di musica non poteva mancare la sua. Disco d'oro, ovviamente.",
+      "Questa non è la canzone di qualcun altro: l'ha scritta Paolo. Si chiama Bella Teo, e in un pianoforte pieno di musica non poteva mancare la sua. Disco d'oro, ovviamente.",
   },
   {
     giorno: 4,
@@ -83,7 +85,7 @@ const CONTENUTI = [
     foto: "img/frankie.jpg",
     fotoAlt: "Frankie Frankuzzo, il gatto di Paolo, sdraiato su un cuscino rosso",
     testo:
-      "Ecco Frankie Frankuzzo, il gatto di Paolo. Occhi azzurri, pelo da nuvola e l'aria di chi è il vero padrone di casa. Nel pacco c'è la sua versione tascabile, coda compresa.",
+      "Ecco Frankie Frankuzzo, il gatto di Paolo. Occhi azzurri, pelo da nuvola e l'aria di chi è il vero padrone di casa. Qui c'è la sua versione tascabile, coda compresa.",
   },
   {
     giorno: 11,
@@ -107,7 +109,7 @@ const CONTENUTI = [
     youtube: "ivhOm2HWFPY",
     link: "https://www.youtube.com/watch?v=ivhOm2HWFPY",
     testo:
-      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Willie Jones. Alza il volume e guarda la tromba nel pacco.",
+      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Willie Jones. Alza il volume e guarda la tromba.",
   },
   {
     giorno: 14,

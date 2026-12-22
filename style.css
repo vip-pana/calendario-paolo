@@ -185,13 +185,14 @@ h1 em {
 }
 #barra {
   bottom: 0;
-  padding: 0 20px max(20px, env(safe-area-inset-bottom));
+  padding: 0 0 env(safe-area-inset-bottom);
   text-align: center;
   transform: translateY(14px);
 }
 body.dentro #hud, body.dentro #barra { opacity: 1; transform: none; }
-body.dentro #hud .comandi, body.dentro #progresso { pointer-events: auto; }
-body.scheda-aperta #barra { opacity: 0.15; transition-delay: 0s; }
+body.dentro #hud .comandi, body.dentro #barra { pointer-events: auto; }
+body.scheda-aperta #barra { opacity: 0; transform: translateY(60%); pointer-events: none; transition: opacity 0.4s, transform 0.6s; }
+body.scheda-aperta .firma { opacity: 0 !important; transition-delay: 0s; }
 
 .marchio { display: flex; flex-direction: column; gap: 2px; }
 .marchio span { font-size: 0.68rem; letter-spacing: 0.32em; text-transform: uppercase; color: var(--oro); }
@@ -231,49 +232,133 @@ body.scheda-aperta #barra { opacity: 0.15; transition-delay: 0s; }
   color: #f0a3aa;
 }
 
-.progresso {
-  display: inline-flex;
-  gap: 5px;
-  padding: 10px 14px 12px;
-  border-radius: 14px;
-  background: var(--vetro);
-  border: 1px solid var(--bordo);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+/* La tastiera: --visti è il numero di tasti bianchi sullo schermo (7 = un'ottava). */
+#barra { --visti: 7; --alta: clamp(150px, 27dvh, 240px); }
+.scorri {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  border-top: 5px solid #6a1020;
+  background: #050507;
 }
-.p-tasto {
-  width: 12px;
-  height: 32px;
-  border-radius: 2px 2px 4px 4px;
-  border: none;
+.scorri::-webkit-scrollbar { display: none; }
+.tasti { display: flex; width: calc(100% * 28 / var(--visti)); height: var(--alta); }
+.ottava { position: relative; display: flex; width: 25%; height: 100%; scroll-snap-align: start; }
+.tasto {
+  position: relative;
+  flex: 1;
+  margin: 0 1px;
   padding: 0;
-  background: rgba(247, 241, 227, 0.12);
+  border: 0;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #cfc8b8 0%, #f3eddf 14%, #fbf7ec 88%, #d8d0be 100%);
   cursor: pointer;
-  transition: background 0.4s, box-shadow 0.4s, transform 0.2s;
+  touch-action: pan-x;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.12s, background 0.4s;
+  transform-origin: top;
 }
-.p-tasto:hover { transform: translateY(2px); }
-.p-tasto.libero { background: rgba(247, 241, 227, 0.55); }
-.p-tasto.aperto { background: linear-gradient(180deg, #fff2cf, var(--oro)); box-shadow: 0 0 12px rgba(217, 178, 106, 0.7); }
-.p-tasto.oggi { outline: 2px solid var(--rosso); outline-offset: 2px; animation: pulsa 1.8s ease-in-out infinite; }
-.p-tasto:focus-visible { outline: 2px solid var(--oro-chiaro); outline-offset: 2px; }
-@keyframes pulsa { 50% { outline-offset: 4px; } }
-
-.conteggio { margin: 10px 0 2px; font-family: var(--serif); font-style: italic; font-size: 1.02rem; color: var(--oro-chiaro); }
-.suggerimento { margin: 0; font-size: 0.75rem; color: #8b8895; }
-
-@media (max-width: 560px) {
-  .p-tasto { width: 9px; height: 26px; }
-  .progresso { gap: 3px; padding: 8px 10px 10px; }
-  .suggerimento { display: none; }
-  .marchio strong { font-size: 1.1rem; }
+.tasto.nero {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 8.8%;
+  height: 60%;
+  margin: 0 0 0 -4.4%;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(180deg, #08080a 0%, #1c1c22 82%, #34343d 90%, #0c0c0f 100%);
+  box-shadow: 0 5px 8px rgba(0, 0, 0, 0.5);
 }
+/* L'area che risponde al dito è più larga del tasto disegnato. */
+.tasto.nero::after { content: ""; position: absolute; inset: 0 -5px -8px; }
+.tasto.premuto, .tasto:active { transform: scaleY(0.975); }
+.tasto.premuto { filter: brightness(1.15); }
+.tasto:focus-visible { outline: 3px solid var(--rosso); outline-offset: -4px; }
+
+/* Il segno dorato dei tasti con una sorpresa. */
+.tasto.speciale::before, .tasto.aperto::before, .tasto.bloccato::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--oro);
+}
+.tasto.speciale::before { box-shadow: 0 0 14px 4px rgba(255, 179, 71, 0.75); animation: respira 2.4s ease-in-out infinite; }
+.tasto.speciale:not(.nero) { background: linear-gradient(180deg, #cfc8b8 0%, #f3eddf 14%, #fbf3dc 50%, #f3d592 100%); }
+.tasto.aperto { background: linear-gradient(180deg, #b98a3e 0%, #f3dca6 25%, #d9b26a 100%); }
+.tasto.nero.aperto { background: linear-gradient(180deg, #4a3512 0%, #b98a3e 80%, #e6c77c 90%, #7a5a22 100%); }
+.tasto.aperto::before { background: #6b4a12; width: 6px; height: 6px; margin-left: -3px; }
+.tasto.nero.aperto::before { background: #fff2cf; }
+.tasto.bloccato::before { background: transparent; border: 2px solid #b7ae9b; }
+.tasto[data-nome]::after {
+  content: attr(data-nome);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 34px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #6b4a12;
+}
+@keyframes respira { 50% { opacity: 0.55; transform: scale(0.8); } }
+
+.mappa { display: flex; justify-content: center; gap: 4px; margin: 4px 0 6px; }
+.mappa-ottava {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  height: 44px;
+  padding: 13px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.3s, background 0.3s;
+}
+.mappa-ottava.vista { opacity: 1; background: rgba(217, 178, 106, 0.16); }
+.mappa i { width: 4px; height: 18px; border-radius: 1px; background: rgba(247, 241, 227, 0.3); }
+.mappa i.nero { height: 11px; background: rgba(247, 241, 227, 0.16); }
+.mappa i.speciale { background: #a87f3c; }
+.mappa i.aperto { background: #ffe1a0; box-shadow: 0 0 6px rgba(255, 200, 110, 0.9); }
+
+.conteggio { margin: 0; font-family: var(--serif); font-style: italic; font-size: 1.02rem; color: var(--oro-chiaro); }
+
+/* Telefono in orizzontale e tablet: due ottave. */
+@media (min-width: 600px) { #barra { --visti: 14; } }
+/* Computer: tutte e quattro, la mappa non serve. */
+@media (min-width: 1000px) {
+  #barra { --visti: 28; --alta: clamp(130px, 21vh, 190px); }
+  .scorri { width: min(1240px, calc(100% - 40px)); margin: 10px auto 0; border-radius: 6px 6px 0 0; }
+  .mappa { display: none; }
+}
+@media (max-height: 500px) {
+  #barra { --alta: 38dvh; }
+  .mappa { display: none; }
+  .firma { display: none !important; }
+  .tasto::before { bottom: 8px !important; }
+  .tasto[data-nome]::after { bottom: 22px; }
+  .marchio span { display: none; }
+}
+@media (max-width: 560px) { .marchio strong { font-size: 1.1rem; } }
 
 /* ---------- Dedica ---------- */
 .firma {
   position: fixed;
   z-index: 5;
   left: 22px;
-  bottom: max(22px, env(safe-area-inset-bottom));
+  bottom: calc(var(--dock, 200px) + 14px);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -322,7 +407,7 @@ body.dentro .firma { opacity: 1; transform: none; }
 @media (max-width: 760px) {
   .firma {
     left: 50%;
-    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 84px);
+    bottom: calc(var(--dock, 260px) + 10px);
     transform: translate(-50%, 12px);
     white-space: nowrap;
     padding: 7px 13px 7px 9px;
@@ -363,7 +448,7 @@ body.dentro .firma { opacity: 1; transform: none; }
   top: 50%;
   right: clamp(16px, 4vw, 64px);
   width: min(450px, calc(100vw - 32px));
-  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 40px);
   overflow: auto;
   padding: 44px 38px 34px;
   border-radius: 22px;
@@ -381,13 +466,17 @@ body.dentro .firma { opacity: 1; transform: none; }
 }
 #scheda.visibile { opacity: 1; visibility: visible; transform: translate(0, -50%); }
 
+/* Maniglia per trascinare giù la scheda, solo su telefono. */
+.maniglia { display: none; position: absolute; top: 0; left: 60px; right: 60px; height: 44px; touch-action: none; z-index: 1; }
+.maniglia::before { content: ""; position: absolute; left: 50%; top: 10px; width: 42px; height: 4px; margin-left: -21px; border-radius: 2px; background: rgba(247, 241, 227, 0.35); }
+
 .numero-grande {
   position: absolute;
   top: -10px;
   right: 18px;
   font-family: var(--serif);
   font-weight: 800;
-  font-size: 9rem;
+  font-size: 6.5rem;
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 1px rgba(217, 178, 106, 0.35);
@@ -514,7 +603,8 @@ body.dentro .firma { opacity: 1; transform: none; }
     transform: translateY(40px);
   }
   #scheda.visibile { transform: none; }
-  .numero-grande { font-size: 6.5rem; }
+  .numero-grande { font-size: 5rem; }
+  .maniglia { display: block; }
 }
 
 /* ---------- Domanda finale con il phon ---------- */
@@ -663,7 +753,7 @@ body.dentro .firma { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  h1 em { animation: none; }
+  h1 em, .tasto::before { animation: none !important; }
 }
 
 /* ---------- "Kaffehh?" ---------- */
