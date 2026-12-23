@@ -1,7 +1,7 @@
 // Contenuti del pianoforte: una voce per tasto speciale.
 // giorno è solo un numero che identifica la voce: quale tasto la suona è scritto
 // in main.js (TASTI_PAOLO e TASTI_MUSICA).
-// tipo: "musica" (curiosità musicale) oppure "paolo" (curiosità su Paolo).
+// tipo: "musica" (curiosità sul pianoforte) oppure "paolo" (curiosità su Paolo).
 // Le voci con daCompletare: true sono tracce da riscrivere con i tuoi ricordi:
 // sostituisci il testo e togli la riga daCompletare.
 // link è facoltativo: un brano su YouTube/Spotify da far ascoltare con quel tasto.
@@ -42,16 +42,16 @@ const CONTENUTI = [
   {
     giorno: 5,
     tipo: "musica",
-    titolo: "Il Miserere rubato",
+    titolo: "Una corda",
     testo:
-      "Nel 1770 Mozart, a 14 anni, ascoltò nella Cappella Sistina il Miserere di Allegri, che il Vaticano vietava di copiare. Tornato a casa lo trascrisse a memoria.",
+      "Nei pianoforti a coda il pedale sinistro sposta di lato tutta la tastiera, di pochi millimetri. I martelletti colpiscono una corda in meno e il suono diventa più morbido. Negli spartiti si scrive ancora \"una corda\".",
   },
   {
     giorno: 6,
     tipo: "musica",
-    titolo: "Chi era Elise?",
+    titolo: "Tre corde per un tasto",
     testo:
-      "Il manoscritto originale di Per Elisa di Beethoven è perduto. Molti studiosi pensano che fosse dedicato a Therese Malfatti e che \"Elise\" sia un errore di chi trascrisse il titolo nel 1867.",
+      "Quasi tutti i tasti del pianoforte suonano tre corde insieme, accordate sulla stessa nota. Scendendo verso i bassi diventano due, poi una sola, più grossa e avvolta nel rame. Per questo le corde sono più di 200 e i tasti solo 88.",
   },
   {
     giorno: 7,
@@ -98,26 +98,26 @@ const CONTENUTI = [
   {
     giorno: 12,
     tipo: "musica",
-    titolo: "La 440",
+    titolo: "Stonato apposta",
     testo:
-      "Il La su cui si accordano le orchestre vibra a 440 Hz, standard fissato a Londra nel 1939. Verdi preferiva un La a 432 Hz, che ancora oggi si chiama \"La verdiano\".",
+      "Un accordatore non segue la matematica alla lettera: tira gli acuti un po' più su e lascia i bassi un po' più giù. Le corde del pianoforte sono rigide, e con le frequenze esatte le ottave suonerebbero stonate.",
   },
   {
     giorno: 13,
     tipo: "paolo",
     titolo: "Down by the Riverside",
-    oggetto: "tromba",
+    oggetto: "riva",
     youtube: "ivhOm2HWFPY",
     link: "https://www.youtube.com/watch?v=ivhOm2HWFPY",
     testo:
-      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Willie Jones. Alza il volume e guarda la tromba.",
+      "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Willie Jones. Dice di posare la spada e lo scudo in riva al fiume. Eccoli.",
   },
   {
     giorno: 14,
     tipo: "musica",
-    titolo: "Il cuore di Chopin",
+    titolo: "Il pianoforte in dogana",
     testo:
-      "Chopin morì a Parigi nel 1849 ed è sepolto al Père-Lachaise. Il suo cuore invece, per sua volontà, fu riportato in Polonia dalla sorella ed è murato in un pilastro della chiesa di Santa Croce a Varsavia.",
+      "Nell'inverno del 1838 Chopin era a Maiorca e aspettava il suo pianoforte Pleyel, fermo alla dogana di Palma. Arrivò a Valldemossa a gennaio, circa un mese prima della partenza. Su quel piccolo verticale finì i Preludi.",
   },
   {
     giorno: 15,
@@ -161,31 +161,30 @@ const CONTENUTI = [
   {
     giorno: 20,
     tipo: "musica",
-    titolo: "Lo strumento segreto",
+    titolo: "La nota ribattuta",
     testo:
-      "Nel 1891 Čajkovskij scoprì a Parigi la celesta, uno strumento a tastiera nuovissimo. Lo fece arrivare in Russia in segreto, perché nessun altro compositore lo usasse prima di lui, e lo mise nella Danza della Fata Confetto dello Schiaccianoci.",
-    link: "https://www.youtube.com/results?search_query=dance+of+the+sugar+plum+fairy+celesta",
+      "Nel 1821 Sébastien Érard brevettò il doppio scappamento: il martelletto è pronto a colpire di nuovo prima che il tasto sia tornato su del tutto. Senza quell'idea, che si usa ancora oggi nei pianoforti a coda, ribattere una nota velocissima sarebbe quasi impossibile.",
   },
   {
     giorno: 21,
     tipo: "musica",
-    titolo: "Stille Nacht",
+    titolo: "97 tasti",
     testo:
-      "Astro del ciel nasce in Austria, a Oberndorf, la vigilia di Natale del 1818. Franz Xaver Gruber la scrisse per due voci e chitarra: si racconta che l'organo della chiesa fosse rotto.",
+      "Il Bösendorfer Imperial ha 97 tasti, nove più del normale, tutti nei bassi. L'idea fu di Ferruccio Busoni, che voleva le note più gravi dell'organo di Bach. I tasti bianchi in più sono neri, così il pianista non si perde.",
   },
   {
     giorno: 22,
     tipo: "musica",
-    titolo: "Jingle Bells nello spazio",
+    titolo: "Il pianoforte col paracadute",
     testo:
-      "Il 16 dicembre 1965 gli astronauti della Gemini 6 dissero al controllo missione di aver avvistato un \"oggetto non identificato\" vestito di rosso. Poi suonarono Jingle Bells con un'armonica e dei campanelli portati a bordo di nascosto. Fu la prima canzone suonata nello spazio.",
+      "Durante la Seconda guerra mondiale Steinway costruì per i soldati americani dei piccoli pianoforti verticali verde oliva, i Victory Vertical. Alcuni arrivarono al fronte lanciati con il paracadute.",
   },
   {
     giorno: 23,
     tipo: "musica",
-    titolo: "Tu scendi dalle stelle",
+    titolo: "Il più vecchio del mondo",
     testo:
-      "La scrisse Sant'Alfonso Maria de' Liguori, secondo la tradizione a Nola nel dicembre 1754. La prima versione era in napoletano e si intitolava Quanno nascette Ninno.",
+      "Il pianoforte più antico arrivato fino a noi è del 1720, lo costruì Bartolomeo Cristofori e si trova al Metropolitan Museum di New York. Di suoi ne restano tre: gli altri due sono a Roma e a Lipsia.",
   },
   {
     giorno: 24,
@@ -207,7 +206,7 @@ const CONTENUTI = [
     tipo: "paolo",
     titolo: "Bagno di notte",
     oggetto: "piscina",
-    suono: "acqua",
+    suono: "tuffo",
     foto: ["img/piscina-1.jpg", "img/piscina-2.jpg"],
     fotoIntera: true,
     fotoAlt: "Paolo di notte in piscina, appoggiato al bordo, che ride",

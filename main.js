@@ -1720,75 +1720,167 @@ function oggMoka() {
   return g;
 }
 
-// La tromba di Louis Armstrong: canneggio in ottone lucido, tre pistoni con
-// i bottoni in madreperla, bocchino e campana. Quando il brano suona, i pistoni si muovono.
-function oggTromba() {
+// Down by the Riverside: "I'm gonna lay down my sword and shield, down by the riverside".
+// Un pezzetto di riva con il fiume che scorre: quando parte il brano, spada e scudo
+// si alzano e tornano a posarsi sull'erba.
+function oggRiva() {
   const g = new THREE.Group();
-  const tromba = new THREE.Group();
-  tromba.scale.setScalar(0.95);
-  tromba.rotation.z = 0.12;
-  g.add(tromba);
-  const ottone = new THREE.MeshPhysicalMaterial({ color: 0xe9bb5c, metalness: 1, roughness: 0.17, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
-  const perla = new THREE.MeshPhysicalMaterial({ color: 0xf6efe4, roughness: 0.18, clearcoat: 1, sheen: 1, sheenColor: 0xffe6f0 });
-  const R = 0.018;
-  const tubo = (punti, r = R) =>
-    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punti.map(([x, y, z = 0]) => new THREE.Vector3(x, y, z)), false, "centripetal"), 96, r, 16), ottone);
-  const tornito = (punti, mat, lati = 48) => new THREE.Mesh(new THREE.LatheGeometry(punti.map(([r, y]) => new THREE.Vector2(r, y)), lati), mat);
+  const riva = new THREE.Group();
+  riva.rotation.x = 0.3; // inclinata verso chi guarda
+  riva.position.y = -0.3;
+  g.add(riva);
 
-  // Canna principale: dal bocchino in avanti, curva davanti e torna ai pistoni.
-  tromba.add(tubo([[-0.6, 0.12], [-0.1, 0.12], [0.25, 0.12], [0.3, 0.105], [0.31, 0.085], [0.3, 0.065], [0.25, 0.05], [0.03, 0.05]]));
-  // Dai pistoni indietro, curva dietro e torna in avanti sotto, fino alla campana.
-  tromba.add(tubo([[-0.19, 0.0], [-0.36, 0.0], [-0.415, -0.015], [-0.43, -0.04], [-0.415, -0.065], [-0.36, -0.08], [-0.1, -0.08], [0.06, -0.08]]));
-  // Piccole curve delle pompe sotto i pistoni.
-  tromba.add(tubo([[-0.16, -0.05], [-0.16, -0.1], [-0.14, -0.125], [-0.1, -0.125], [-0.08, -0.1], [-0.08, -0.05]], 0.012));
-  tromba.add(tubo([[0.0, -0.05], [0.0, -0.13], [0.03, -0.16], [0.1, -0.16], [0.13, -0.13], [0.13, -0.1]], 0.012));
+  // Il terreno: un'isoletta ovale con il letto del fiume davanti e la sponda che sale dietro.
+  const RX = 1.05, RZ = 0.8, ACQUA = -0.04;
+  const centroFiume = (x) => 0.36 + 0.1 * Math.sin(x * 2.6);
+  const quota = (x, z) => {
+    const d = z - centroFiume(x);
+    const letto = Math.exp(-((d / 0.2) ** 4)) * 0.2;
+    return 0.05 - letto + Math.max(-d - 0.2, 0) * 0.5 + Math.sin(x * 9 + z * 5) * 0.008;
+  };
+  const ANELLI = 36, SPICCHI = 96;
+  const pos = [], col = [], idx = [];
+  const erba = new THREE.Color(0x4f8f3a), erbaScura = new THREE.Color(0x2f6a2c), sabbia = new THREE.Color(0xc9a86a), terra = new THREE.Color(0x8a5c38), c = new THREE.Color();
+  for (let a = 0; a <= ANELLI + 2; a++)
+    for (let k = 0; k <= SPICCHI; k++) {
+      const r = a <= ANELLI ? a / ANELLI : a === ANELLI + 1 ? 0.93 : 0.6; // gli ultimi due anelli sono il fianco
+      const ang = (k / SPICCHI) * Math.PI * 2;
+      const x = Math.cos(ang) * r * RX, z = Math.sin(ang) * r * RZ;
+      const y = a <= ANELLI ? quota(x, z) : a === ANELLI + 1 ? -0.24 : -0.36;
+      pos.push(x, y, z);
+      if (a > ANELLI - 1) c.copy(terra);
+      else if (y < 0.035) c.copy(sabbia);
+      else c.copy(erba).lerp(erbaScura, Math.random() * 0.8);
+      col.push(c.r, c.g, c.b);
+    }
+  for (let a = 0; a < ANELLI + 2; a++)
+    for (let k = 0; k < SPICCHI; k++) {
+      const p = a * (SPICCHI + 1) + k, q = p + SPICCHI + 1;
+      idx.push(p, p + 1, q, q, p + 1, q + 1);
+    }
+  const geoTerra = new THREE.BufferGeometry();
+  geoTerra.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geoTerra.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geoTerra.setIndex(idx);
+  geoTerra.computeVertexNormals();
+  riva.add(new THREE.Mesh(geoTerra, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })));
 
-  // Campana: profilo a tromba esponenziale con il bordo arrotolato.
-  const campana = tornito(
-    [[R, 0], [0.021, 0.15], [0.025, 0.27], [0.032, 0.36], [0.044, 0.42], [0.062, 0.47], [0.09, 0.505], [0.125, 0.53], [0.155, 0.543], [0.172, 0.548], [0.178, 0.553], [0.175, 0.557], [0.168, 0.556]],
-    ottone
-  );
-  campana.rotation.z = -Math.PI / 2;
-  campana.position.set(0.06, -0.08, 0);
-  tromba.add(campana);
-
-  // Bocchino.
-  const bocchino = tornito([[0.011, 0], [0.013, 0.05], [0.016, 0.07], [0.026, 0.083], [0.03, 0.09], [0.027, 0.093], [0.02, 0.088]], ottone, 32);
-  bocchino.rotation.z = Math.PI / 2;
-  bocchino.position.set(-0.6, 0.12, 0);
-  tromba.add(bocchino);
-
-  // Tre pistoni: cilindro, cappellotti, stelo e bottone in madreperla.
-  const pistoni = [-0.16, -0.08, 0.0].map((x) => {
-    tromba.add(pezzo(new THREE.CylinderGeometry(0.027, 0.027, 0.2, 32), ottone, x, 0.06, 0));
-    tromba.add(pezzo(new THREE.CylinderGeometry(0.031, 0.031, 0.022, 32), ottone, x, 0.17, 0));
-    tromba.add(pezzo(new THREE.CylinderGeometry(0.031, 0.028, 0.03, 32), ottone, x, -0.055, 0));
-    const pistone = new THREE.Group();
-    pistone.position.set(x, 0.18, 0);
-    pistone.add(pezzo(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 12), ottone, 0, 0.025, 0));
-    pistone.add(pezzo(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 32), ottone, 0, 0.052, 0));
-    pistone.add(pezzo(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 32), perla, 0, 0.061, 0));
-    tromba.add(pistone);
-    return pistone;
+  // L'acqua: un nastro che segue il letto, con la corrente che scorre.
+  const NX = 60, NZ = 8;
+  const geoAcqua = new THREE.PlaneGeometry(1, 1, NX, NZ);
+  const pa = geoAcqua.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const u = pa.getX(i) * 2, v = pa.getY(i) * 2;
+    let x = u * RX;
+    let z = centroFiume(x) - v * 0.21;
+    const fuori = Math.hypot(x / RX, z / RZ); // resta dentro il bordo dell'isola
+    if (fuori > 0.99) (x *= 0.99 / fuori), (z *= 0.99 / fuori);
+    pa.setXYZ(i, x, ACQUA, z);
+  }
+  geoAcqua.computeVertexNormals();
+  const corrente = texCanvas(512, 128, (x, w, h) => {
+    x.fillStyle = "#2f8fb8";
+    x.fillRect(0, 0, w, h);
+    x.lineCap = "round";
+    for (let i = 0; i < 70; i++) {
+      const px = (i * 197) % w, py = 4 + ((i * 53) % (h - 8)), l = 30 + ((i * 37) % 80);
+      x.strokeStyle = i % 3 ? "rgba(190,235,250,0.45)" : "rgba(15,70,110,0.5)";
+      x.lineWidth = 1.5 + (i % 3);
+      for (const giro of [0, -w]) {
+        x.beginPath();
+        x.moveTo(px + giro, py);
+        x.quadraticCurveTo(px + giro + l / 2, py + ((i % 5) - 2) * 2, px + giro + l, py);
+        x.stroke();
+      }
+    }
   });
-  // Tiranti tra le canne.
-  [[-0.4, 0.06, 0.2], [0.18, -0.015, 0.13]].forEach(([x, y, h]) => tromba.add(pezzo(new THREE.CylinderGeometry(0.006, 0.006, h, 8), ottone, x, y, 0)));
-  // Anello per il mignolo sulla canna principale.
-  const anello = pezzo(new THREE.TorusGeometry(0.018, 0.004, 8, 24), ottone, 0.06, 0.15, 0);
-  tromba.add(anello);
+  corrente.wrapS = THREE.RepeatWrapping;
+  riva.add(new THREE.Mesh(geoAcqua, new THREE.MeshPhysicalMaterial({ map: corrente, roughness: 0.12, clearcoat: 1, emissive: 0x0a4f78, emissiveIntensity: 0.35, side: THREE.DoubleSide })));
 
-  let attivoFino = 0;
-  g.userData.attiva = (secondi) => (attivoFino = performance.now() / 1000 + secondi);
-  g.userData.oscilla = true;
-  g.userData.anima = (t) => {
-    const attivo = performance.now() / 1000 < attivoFino;
-    // Pistoni: a riposo uno ogni tanto, quando suona come se qualcuno la stesse suonando.
-    pistoni.forEach((p, i) => {
-      const onda = attivo ? Math.sin(t * 9 + i * 2.1) + Math.sin(t * 5.3 + i) : Math.sin(t * 1.3 + i * 2) * 2 - 1.2;
-      p.position.y = 0.18 - (onda > 0.6 ? 0.025 : 0);
+  // Sassi e canne lungo la riva.
+  const sasso = new THREE.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.9, flatShading: true });
+  [[-0.78, 0.17, 0.09], [-0.62, 0.12, 0.05], [0.72, 0.22, 0.07], [0.12, 0.17, 0.045], [0.3, 0.62, 0.06], [-0.35, 0.58, 0.05]].forEach(([x, z, r], i) => {
+    const m = pezzo(new THREE.IcosahedronGeometry(r, 1), sasso, x, quota(x, z) + r * 0.25, z);
+    m.scale.y = 0.65;
+    m.rotation.y = i;
+    riva.add(m);
+  });
+  const stelo = new THREE.MeshStandardMaterial({ color: 0x5f8f3f, roughness: 0.7, side: THREE.DoubleSide });
+  const pannocchia = new THREE.MeshStandardMaterial({ color: 0x6b3d1e, roughness: 0.9 });
+  const canne = [[-0.88, -0.02, 0.62], [-0.8, -0.14, 0.78], [-0.72, -0.05, 0.55], [0.86, 0.02, 0.66], [0.78, -0.12, 0.8], [0.91, -0.12, 0.52]].map(([x, z, h], i) => {
+    const canna = new THREE.Group();
+    canna.position.set(x, quota(x, z) - 0.02, z);
+    canna.add(pezzo(new THREE.CylinderGeometry(0.007, 0.01, h, 8), stelo, 0, h / 2, 0));
+    canna.add(pezzo(new THREE.CapsuleGeometry(0.026, 0.11, 6, 14), pannocchia, 0, h - 0.06, 0));
+    [-1, 1].forEach((v) => {
+      const foglia = pezzo(new THREE.ConeGeometry(0.018, h * 0.8, 6), stelo, v * 0.05, h * 0.38, 0);
+      foglia.scale.z = 0.3;
+      foglia.rotation.z = -v * 0.16;
+      canna.add(foglia);
     });
-    tromba.rotation.x = Math.sin(t * 0.7) * 0.15;
-    tromba.position.y = attivo ? Math.sin(t * 4.5) * 0.015 : 0;
+    canna.userData.fase = i * 1.3;
+    riva.add(canna);
+    return canna;
+  });
+
+  // Lo scudo: legno rosso, bordo dorato e una nota musicale come stemma.
+  const sagoma = (k) => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.27 * k, 0.3 * k);
+    s.quadraticCurveTo(0, 0.36 * k, 0.27 * k, 0.3 * k);
+    s.lineTo(0.27 * k, 0.02 * k);
+    s.bezierCurveTo(0.27 * k, -0.2 * k, 0.1 * k, -0.33 * k, 0, -0.4 * k);
+    s.bezierCurveTo(-0.1 * k, -0.33 * k, -0.27 * k, -0.2 * k, -0.27 * k, 0.02 * k);
+    return s;
+  };
+  const lastra = (k, h, mat, z) => pezzo(new THREE.ExtrudeGeometry(sagoma(k), { depth: h, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 3, curveSegments: 24 }), mat, 0, 0, z);
+  const scudo = new THREE.Group();
+  scudo.add(lastra(1, 0.04, MAT.oro, 0), lastra(0.86, 0.02, MAT.rosso, 0.045));
+  const testa = pezzo(new THREE.SphereGeometry(0.055, 24, 16), MAT.oro, -0.035, -0.1, 0.085);
+  testa.scale.set(1.25, 0.9, 0.35);
+  testa.rotation.z = 0.35;
+  const bandiera = pezzo(new THREE.CapsuleGeometry(0.014, 0.1, 6, 12), MAT.oro, 0.065, 0.13, 0.085);
+  bandiera.rotation.z = 0.75;
+  scudo.add(testa, pezzo(new THREE.CylinderGeometry(0.012, 0.012, 0.27, 12), MAT.oro, 0.025, 0.035, 0.085), bandiera);
+
+  // La spada, con la punta verso +x.
+  const spada = new THREE.Group();
+  const acciaio = new THREE.MeshPhysicalMaterial({ color: 0xdfe5ee, metalness: 1, roughness: 0.2, clearcoat: 0.6, flatShading: true });
+  const lama = new THREE.Shape([[0, -0.042], [0.62, -0.032], [0.74, 0], [0.62, 0.032], [0, 0.042]].map(([x, y]) => new THREE.Vector2(x, y)));
+  spada.add(new THREE.Mesh(new THREE.ExtrudeGeometry(lama, { depth: 0.006, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.01, bevelSegments: 1 }), acciaio));
+  spada.add(pezzo(new RoundedBoxGeometry(0.045, 0.3, 0.05, 3, 0.018), MAT.oro, -0.02, 0, 0));
+  const impugnatura = pezzo(new THREE.CylinderGeometry(0.024, 0.028, 0.18, 20), MAT.legno, -0.13, 0, 0);
+  impugnatura.rotation.z = Math.PI / 2;
+  spada.add(impugnatura, pezzo(new THREE.SphereGeometry(0.043, 20, 16), MAT.oro, -0.24, 0, 0));
+
+  // Dove riposano, appoggiati alla sponda che sale.
+  const posati = [
+    { o: scudo, casa: new THREE.Vector3(-0.36, 0.42, -0.3), giro: new THREE.Euler(-0.55, 0.12, 0.16), ritardo: 0 },
+    { o: spada, casa: new THREE.Vector3(0.1, 0.2, -0.13), giro: new THREE.Euler(-0.75, 0, 0.22), ritardo: 0.45 },
+  ];
+  posati.forEach(({ o }) => riva.add(o));
+
+  let attivoFino = 0, inizio = -99, forza = 0, ultimo = 0;
+  g.userData.attiva = (secondi) => {
+    const ora = performance.now() / 1000;
+    if (secondi && ora > attivoFino) inizio = ora;
+    attivoFino = ora + secondi;
+  };
+  g.userData.giro = (t) => Math.sin(t * 0.6) * 0.18;
+  g.userData.anima = (t) => {
+    const ora = performance.now() / 1000;
+    const dt = Math.min(Math.max(t - ultimo, 0), 0.05);
+    ultimo = t;
+    forza = THREE.MathUtils.damp(forza, ora < attivoFino ? 1 : 0, 3, dt);
+    corrente.offset.x -= dt * (0.06 + forza * 0.14);
+    for (const { o, casa, giro, ritardo } of posati) {
+      // Si alzano, restano un attimo in aria e poi si posano piano.
+      const p = ora - inizio - ritardo;
+      const su = THREE.MathUtils.smoothstep(p, 0, 0.6) * (1 - THREE.MathUtils.smootherstep(p, 1, 2.3));
+      o.position.set(casa.x, casa.y + su * 0.5, casa.z + su * 0.12);
+      o.rotation.set(giro.x * (1 - su), giro.y, giro.z + Math.sin(su * Math.PI) * 0.25);
+    }
+    canne.forEach((k) => (k.rotation.z = Math.sin(t * (1.1 + forza) + k.userData.fase) * (0.04 + forza * 0.05)));
   };
   return g;
 }
@@ -1964,7 +2056,8 @@ function quadroFoto(src, lato = 1.15) {
   return quadro;
 }
 
-// Il bagno in piscina: il quadretto galleggia in una vasca con l'acqua che si muove.
+// Il bagno in piscina: il quadretto salta e si tuffa nella vasca, poi resta a galla.
+const TUFFO = 0.6; // da quando parte l'effetto a quando tocca l'acqua
 function oggPiscina() {
   const g = new THREE.Group();
   const quadro = quadroFoto("img/piscina-1.jpg", 1.5);
@@ -1987,40 +2080,52 @@ function oggPiscina() {
   );
   vasca.add(acqua);
 
-  // Schizzi: gocce che saltano fuori dall'acqua.
-  const N = 90;
-  const gocce = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * L * 0.9, z: (Math.random() - 0.5) * P * 0.7, vx: (Math.random() - 0.5) * 0.5, alto: 0.15 + Math.random() * 0.5, fase: Math.random(), vel: 0.9 + Math.random() * 0.6 }));
+  // Schizzi: una corona di gocce che parte dal punto del tuffo e ricade.
+  const N = 260;
+  const gocce = Array.from({ length: N }, () => {
+    const ang = Math.random() * Math.PI * 2, spinta = 0.3 + Math.random() * 1.1;
+    return { x: (Math.random() - 0.5) * L * 0.55, vx: Math.cos(ang) * spinta, vz: Math.sin(ang) * spinta * 0.7, vy: 1.4 + Math.random() * 2.6, dopo: Math.random() * 0.12 };
+  });
   const posGocce = new Float32Array(N * 3);
   const geoGocce = new THREE.BufferGeometry();
   geoGocce.setAttribute("position", new THREE.BufferAttribute(posGocce, 3));
-  const schizzi = new THREE.Points(geoGocce, new THREE.PointsMaterial({ color: 0xbdeeff, size: 0.05, map: texPunto, transparent: true, depthWrite: false }));
+  const schizzi = new THREE.Points(geoGocce, new THREE.PointsMaterial({ color: 0xcdf3ff, size: 0.07, map: texPunto, transparent: true, depthWrite: false }));
   schizzi.frustumCulled = false;
   vasca.add(schizzi);
 
-  let fino = 0, forza = 0;
-  g.userData.attiva = (s) => (fino = performance.now() / 1000 + s);
+  let inizio = -99;
+  g.userData.attiva = () => (inizio = performance.now() / 1000);
   g.userData.giro = (t) => Math.sin(t * 0.7) * 0.16;
   g.userData.anima = (t) => {
-    forza = THREE.MathUtils.damp(forza, performance.now() / 1000 < fino ? 1 : 0, 3, 1 / 60);
-    const p = geoAcqua.attributes.position;
-    const a = 0.012 + forza * 0.022;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i);
-      p.setY(i, a * (Math.sin(x * 7 + t * 3.1) + Math.sin(z * 11 - t * 2.4) * 0.7 + Math.sin((x + z) * 14 + t * 5) * 0.4));
+    const p = performance.now() / 1000 - inizio; // secondi dalla partenza
+    const q = p - TUFFO; // secondi dall'impatto
+    const onda = q > 0 ? Math.exp(-q * 1.1) : 0;
+    const v = geoAcqua.attributes.position;
+    for (let i = 0; i < v.count; i++) {
+      const x = v.getX(i), z = v.getZ(i);
+      const calma = 0.012 * (Math.sin(x * 7 + t * 3.1) + Math.sin(z * 11 - t * 2.4) * 0.7 + Math.sin((x + z) * 14 + t * 5) * 0.4);
+      v.setY(i, calma + onda * 0.07 * Math.sin(Math.hypot(x, z) * 13 - q * 12)); // cerchi che si allargano
     }
-    p.needsUpdate = true;
+    v.needsUpdate = true;
     geoAcqua.computeVertexNormals();
-    gocce.forEach((q, i) => {
-      const f = (t * q.vel + q.fase) % 1;
-      posGocce[i * 3] = q.x + q.vx * f;
-      posGocce[i * 3 + 1] = q.alto * forza * 4 * f * (1 - f) - 0.02;
-      posGocce[i * 3 + 2] = q.z;
-    });
-    geoGocce.attributes.position.needsUpdate = true;
-    schizzi.visible = forza > 0.03;
-    schizzi.material.size = 0.05 * g.matrixWorld.getMaxScaleOnAxis();
-    quadro.position.y = 0.22 + Math.sin(t * 1.7) * (0.015 + forza * 0.02);
-    quadro.rotation.z = Math.sin(t * 1.3) * (0.015 + forza * 0.03);
+    schizzi.visible = q > 0 && q < 1.8;
+    if (schizzi.visible) {
+      gocce.forEach((d, i) => {
+        const f = Math.max(q - d.dopo, 0);
+        const y = d.vy * f - 3.2 * f * f;
+        posGocce[i * 3] = d.x + d.vx * f;
+        posGocce[i * 3 + 1] = y > -0.05 ? y : -9; // ricaduta: sparisce
+        posGocce[i * 3 + 2] = 0.08 + d.vz * f;
+      });
+      geoGocce.attributes.position.needsUpdate = true;
+      schizzi.material.size = 0.07 * g.matrixWorld.getMaxScaleOnAxis();
+    }
+    // Salto, tuffo e ritorno a galla.
+    let y = 0;
+    if (p < TUFFO) y = Math.sin((p / TUFFO) * Math.PI) * 0.42;
+    else if (q < 4) y = -Math.sin(q * 5.5) * 0.17 * Math.exp(-q * 1.5);
+    quadro.position.y = 0.22 + y + Math.sin(t * 1.7) * 0.015;
+    quadro.rotation.z = Math.sin(t * 1.3) * 0.015 + onda * Math.sin(q * 7) * 0.07;
   };
   return g;
 }
@@ -2191,7 +2296,8 @@ function oggSorriso() {
   const LARGA = 0.8;
   const curva = (u) => -0.3 * u * u; // la faccia è bombata
   const su = (u) => 0.2 - 0.13 * (1 - u * u); // bordo interno del labbro di sopra
-  const giu = (u) => 0.2 - 0.52 * Math.pow(1 - u * u, 0.8); // e di quello di sotto
+  const giu = (u) => 0.2 - 0.47 * Math.pow(1 - u * u, 0.8); // e di quello di sotto
+  const morso = (u) => 0.2 - 0.33 * Math.pow(1 - u * u, 0.85); // dove i denti di sopra toccano quelli di sotto
 
   // Un labbro è una superficie bombata tra il bordo interno e quello esterno.
   const labbro = (interno, spessore, verso) => {
@@ -2222,7 +2328,7 @@ function oggSorriso() {
   bocca.add(new THREE.Mesh(labbro(su, (u) => 0.03 + 0.12 * Math.pow(1 - u * u, 0.7) + arco(u), 1), rossetto));
   bocca.add(new THREE.Mesh(labbro(giu, (u) => 0.03 + 0.17 * Math.pow(1 - u * u, 0.8), -1), rossetto));
 
-  // L'interno della bocca, scuro, e la lingua.
+  // L'interno della bocca, scuro: si vede solo nelle fessure tra i denti.
   const sagoma = new THREE.Shape();
   for (let i = 0; i <= 40; i++) sagoma[i ? "lineTo" : "moveTo"]((-1 + i / 20) * LARGA, su(-1 + i / 20) + 0.02);
   for (let i = 40; i >= 0; i--) sagoma.lineTo((-1 + i / 20) * LARGA, giu(-1 + i / 20) - 0.02);
@@ -2230,26 +2336,33 @@ function oggSorriso() {
   const pf = geoFondo.attributes.position;
   for (let i = 0; i < pf.count; i++) pf.setZ(i, curva(pf.getX(i) / LARGA) - 0.01 - 0.16 * (1 - (pf.getX(i) / LARGA) ** 2));
   bocca.add(new THREE.Mesh(geoFondo, new THREE.MeshStandardMaterial({ color: 0x4a0a18, roughness: 0.9, side: THREE.DoubleSide })));
-  const lingua = pezzo(new THREE.SphereGeometry(0.2, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0xd9626f, roughness: 0.4, clearcoat: 0.6 }), 0, -0.3, -0.1);
-  lingua.scale.set(1.5, 0.5, 0.4);
-  bocca.add(lingua);
 
-  // I denti di sopra: incisivi più grandi al centro, sempre più piccoli verso gli angoli.
+  // Le due file di denti, serrate: incisivi più grandi al centro, sempre più piccoli verso gli angoli.
   const smalto = new THREE.MeshPhysicalMaterial({ color: 0xf7f4ec, roughness: 0.14, clearcoat: 1, emissive: 0xffffff, emissiveIntensity: 0.1 });
-  const denti = [];
-  const misure = [[0.148, 0.27], [0.122, 0.25], [0.118, 0.255], [0.105, 0.21], [0.09, 0.165], [0.075, 0.115]];
-  for (const lato of [-1, 1]) {
-    let x = 0;
-    for (const [w, h] of misure) {
-      const u = (x + w / 2) / LARGA;
-      const d = new THREE.Mesh(new RoundedBoxGeometry(w - 0.005, h, 0.07, 5, 0.032), smalto);
-      d.position.set(lato * (x + w / 2), su(u) + 0.035 - h / 2, curva(u) - 0.012);
-      d.rotation.y = lato * Math.atan(0.6 * u / LARGA);
-      bocca.add(d);
-      denti.push(d);
-      x += w * 0.985;
+  const denti = []; // prima i 12 di sopra, poi quelli di sotto
+  const fila = (larghezze, alto, basso, indietro) => {
+    for (const lato of [-1, 1]) {
+      let x = 0;
+      for (const w of larghezze) {
+        const u = (x + w / 2) / LARGA;
+        const cima = alto(u), fondo = basso(u);
+        const geo = new RoundedBoxGeometry(w - 0.005, cima - fondo, 0.07, 5, 0.022);
+        // Ogni dente segue la curva del morso, così le due file combaciano fino agli angoli.
+        const pendenza = (lato * (morso(u + 0.02) - morso(u - 0.02))) / (0.04 * LARGA);
+        const v = geo.attributes.position;
+        for (let i = 0; i < v.count; i++) v.setY(i, v.getY(i) + v.getX(i) * pendenza);
+        geo.computeVertexNormals();
+        const d = new THREE.Mesh(geo, smalto);
+        d.position.set(lato * (x + w / 2), (cima + fondo) / 2, curva(u) - 0.012 - indietro);
+        d.rotation.y = lato * Math.atan((0.6 * u) / LARGA);
+        bocca.add(d);
+        denti.push(d);
+        x += w * 0.985;
+      }
     }
-  }
+  };
+  fila([0.148, 0.122, 0.118, 0.105, 0.09, 0.075], (u) => su(u) + 0.035, (u) => morso(u) + 0.002, 0);
+  fila([0.1, 0.105, 0.112, 0.105, 0.1, 0.09, 0.05], (u) => morso(u) - 0.002, (u) => giu(u) - 0.04, 0.008);
 
   // Il ditino: indice teso, le altre dita chiuse, smalto rosa. Punta verso -z.
   const pelle = new THREE.MeshPhysicalMaterial({ color: 0xf0b592, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xff9a80) });
@@ -2470,7 +2583,7 @@ function oggOrologio() {
   return g;
 }
 
-const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggFrankie, telefono: oggTelefono, moka: oggMoka, tromba: oggTromba, disco: oggDiscoOro, sorriso: oggSorriso, piscina: oggPiscina, vaso: oggVaso, orologio: oggOrologio };
+const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggFrankie, telefono: oggTelefono, moka: oggMoka, riva: oggRiva, disco: oggDiscoOro, sorriso: oggSorriso, piscina: oggPiscina, vaso: oggVaso, orologio: oggOrologio };
 
 // Miagolio vero: due miagolii di un gatto siamese registrati da Svobodat,
 // "Siamese Cat 01.flac" su Wikimedia Commons, licenza CC BY-SA 4.0.
@@ -2786,10 +2899,9 @@ function posizioneQuadretto(oggetto, el) {
   return { x: (x0 + x1) / 2 - cx, y: (y0 + y1) / 2 - cy, scale: Math.max(x1 - x0, y1 - y0) / sc, rotation: -4 };
 }
 
-// Suoni registrati, suonati con Web Audio. Acqua: "Water flowing pouring trickling"
-// di stephan (pubblico dominio). Vaso: "Glass breaking 2" e "3" di Gravity Sound
-// (CC BY 4.0), rallentati e mescolati. Entrambi da Wikimedia Commons.
-const fileSuoni = Object.fromEntries(["acqua", "vaso-rotto"].map((n) => [n, fetch(`img/${n}.m4a`).then((r) => r.arrayBuffer()).catch(() => null)]));
+// Suoni registrati, suonati con Web Audio. Tuffo: "Jump into Water". Vaso: "Glass breaking 2"
+// e "3", rallentati e mescolati. Tutti di Gravity Sound (CC BY 4.0), da Wikimedia Commons.
+const fileSuoni = Object.fromEntries(["tuffo", "vaso-rotto"].map((n) => [n, fetch(`img/${n}.m4a`).then((r) => r.arrayBuffer()).catch(() => null)]));
 const bufferSuoni = {};
 async function suonoRegistrato(nome, ritardo = 0, volume = 1) {
   if (!actx) return;
@@ -2869,13 +2981,13 @@ const EFFETTI = {
       reg?.userData.oggetto.userData.attiva?.();
     },
   },
-  acqua: {
+  tuffo: {
     pulsante: "Fai un tuffo",
     via: (reg) => {
       avviaAudio();
-      abbassaMusica(6.5);
-      suonoRegistrato("acqua", 0, 1.3);
-      reg?.userData.oggetto.userData.attiva?.(6);
+      abbassaMusica(3.5);
+      suonoRegistrato("tuffo", TUFFO);
+      reg?.userData.oggetto.userData.attiva?.();
     },
   },
   vaso: {
@@ -3314,7 +3426,7 @@ function compilaScheda(g) {
   $("#s-numero").textContent = nomeNota(midi);
   $("#s-data").textContent = `Ottava ${ottava(midi)}`;
   const tipo = $("#s-tipo");
-  tipo.textContent = v.tipo === "paolo" ? "Su Paolo" : "Musica";
+  tipo.textContent = v.tipo === "paolo" ? "Su Paolo" : "Pianoforte";
   tipo.className = "s-tipo a " + v.tipo;
   $("#s-titolo").textContent = v.titolo;
   $("#s-sottotitolo").hidden = !v.sottotitolo;

@@ -29,7 +29,7 @@
         <span class="riga"><span>Il pianoforte</span></span>
         <span class="riga"><span>di <em>Paolo</em></span></span>
       </h1>
-      <p class="intro-testo">Alcuni tasti sono illuminati: suonali. In ognuno c'è una curiosità sulla musica o su di te. L'ultima nota si accende alla fine.</p>
+      <p class="intro-testo">Alcuni tasti sono illuminati: suonali. In ognuno c'è una curiosità sul pianoforte o su di te. L'ultima nota si accende alla fine.</p>
       <button id="entra" disabled>Accordo il pianoforte…</button>
       <p class="stato-carica" id="stato-carica" role="status" aria-live="polite">Caricamento 0%</p>
       <p class="intro-nota">Alza il volume<span class="solo-verticale"> e gira il telefono in orizzontale</span></p>
@@ -41,7 +41,7 @@
     (() => {
       const pulsante = document.getElementById("entra");
       const stato = document.getElementById("stato-carica");
-      const frasi = ["Accordo il pianoforte…", "Spolvero i tasti…", "Lucido la tromba…", "Scaldo il phon…", "Metto su la moka…", "Pettino Frankie…", "Accendo le luci…"];
+      const frasi = ["Accordo il pianoforte…", "Spolvero i tasti…", "Lucido lo scudo…", "Scaldo il phon…", "Metto su la moka…", "Pettino Frankie…", "Accendo le luci…"];
       const inizio = performance.now();
       let traguardo = 0.12, ultimoTraguardo = inizio, mostrato = 0, pronto = false, frase = 0;
       window.caricamento = {
