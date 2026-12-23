@@ -228,7 +228,7 @@ const CONTENUTI = [
     tipo: "paolo",
     titolo: "My Time",
     oggetto: "orologio",
-    youtube: "mNz4XqQ09Ok",
+    audio: "img/festina.m4a", // solo "Festina, my time", la fine dello spot con Gerard Butler
     link: "https://www.youtube.com/watch?v=mNz4XqQ09Ok",
     testo: "Festina, My Time. Le lancette di questo segnano l'ora giusta, controlla pure.",
   },
