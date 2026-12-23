@@ -1,11 +1,12 @@
 // Contenuti del pianoforte: una voce per tasto speciale.
-// giorno è solo un numero che identifica la voce: le voci "paolo" vanno in ordine
-// sui tasti bianchi dell'ottava centrale, le "musica" sui tasti neri (vedi main.js).
+// giorno è solo un numero che identifica la voce: quale tasto la suona è scritto
+// in main.js (TASTI_PAOLO e TASTI_MUSICA).
 // tipo: "musica" (curiosità musicale) oppure "paolo" (curiosità su Paolo).
 // Le voci con daCompletare: true sono tracce da riscrivere con i tuoi ricordi:
 // sostituisci il testo e togli la riga daCompletare.
 // link è facoltativo: un brano su YouTube/Spotify da far ascoltare con quel tasto.
-// oggetto e suono sono facoltativi: per ora esiste "phon" (vedi il giorno 19).
+// oggetto e suono sono facoltativi (vedi OGGETTI_SPECIALI ed EFFETTI in main.js).
+// foto è un file o una lista di file; fotoIntera: true le mostra senza ritagliarle.
 
 const CONTENUTI = [
   {
@@ -192,5 +193,44 @@ const CONTENUTI = [
     titolo: "Buon Natale, Paolo",
     testo:
       "Tanti auguri Paolino!\nChe il 2027 ti porti a raggiungere tutto quello che desideri ❤️\nTi voglio tanto bene\n\n- Marta",
+  },
+  {
+    giorno: 25,
+    tipo: "paolo",
+    titolo: "Un sorriso smagliante",
+    oggetto: "sorriso",
+    suono: "sorriso",
+    testo: "Questa immagine porta a un ricordo memorabile, quale?",
+  },
+  {
+    giorno: 26,
+    tipo: "paolo",
+    titolo: "Bagno di notte",
+    oggetto: "piscina",
+    suono: "acqua",
+    foto: ["img/piscina-1.jpg", "img/piscina-2.jpg"],
+    fotoIntera: true,
+    fotoAlt: "Paolo di notte in piscina, appoggiato al bordo, che ride",
+    testo: "Piscina, notte, sorriso a trentadue denti. Il costume? Non pervenuto.",
+  },
+  {
+    giorno: 27,
+    tipo: "paolo",
+    titolo: "La piantina strategica",
+    oggetto: "vaso",
+    suono: "vaso",
+    foto: "img/piantina.jpg",
+    fotoIntera: true,
+    fotoAlt: "Paolo a torso nudo sotto il portico, con un vaso di fiori viola davanti",
+    testo: "Mai una piantina è stata messa in un punto così importante. Speriamo che nessuno la faccia cadere.",
+  },
+  {
+    giorno: 28,
+    tipo: "paolo",
+    titolo: "My Time",
+    oggetto: "orologio",
+    youtube: "mNz4XqQ09Ok",
+    link: "https://www.youtube.com/watch?v=mNz4XqQ09Ok",
+    testo: "Festina, My Time. Le lancette di questo segnano l'ora giusta, controlla pure.",
   },
 ];

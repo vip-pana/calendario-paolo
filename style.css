@@ -343,10 +343,27 @@ body.scheda-aperta .firma { opacity: 0 !important; transition-delay: 0s; }
   .scorri { width: min(1240px, calc(100% - 40px)); margin: 10px auto 0; border-radius: 6px 6px 0 0; }
   .mappa { display: none; }
 }
+/* Telefono in orizzontale: è il modo principale di suonare, la tastiera prende metà schermo. */
 @media (max-height: 500px) {
-  #barra { --alta: 38dvh; }
-  .mappa { display: none; }
-  .firma { display: none !important; }
+  #barra {
+    --visti: 14;
+    --alta: 52dvh;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    background: linear-gradient(180deg, transparent, #050507 40px);
+  }
+  .scorri { width: auto; margin: 0; border-radius: 0; }
+  .sopra-tasti { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
+  .conteggio { font-size: 0.9rem; }
+  .mappa { display: flex; margin: 0; }
+  .mappa-ottava { height: 40px; padding: 11px 6px; }
+  .tasto.nero { height: 58%; }
+  #hud {
+    padding-top: 12px;
+    padding-left: max(22px, env(safe-area-inset-left));
+    padding-right: max(22px, env(safe-area-inset-right));
+  }
+  .avviso { top: 60px; }
   .tasto::before { bottom: 8px !important; }
   .tasto[data-nome]::after { bottom: 22px; }
   .marchio span { display: none; }
@@ -404,7 +421,7 @@ body.dentro .firma { opacity: 1; transform: none; }
 }
 .firma-aiuto span { color: var(--oro); }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .firma {
     left: 50%;
     bottom: calc(var(--dock, 260px) + 10px);
@@ -559,6 +576,8 @@ body.dentro .firma { opacity: 1; transform: none; }
   border: 1px solid var(--bordo);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
 }
+.s-foto img + img { margin-top: 10px; }
+.s-foto.intera img { height: auto; }
 .s-testo { margin: 0; line-height: 1.72; color: #d5d1c8; font-size: 1rem; white-space: pre-line; }
 .s-todo {
   margin: 18px 0 0;
@@ -591,7 +610,7 @@ body.dentro .firma { opacity: 1; transform: none; }
 .pulsante:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(217, 178, 106, 0.35); }
 .pulsante.secondario { background: transparent; color: var(--oro-chiaro); }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   #scheda {
     top: auto;
     bottom: 12px;
@@ -809,4 +828,73 @@ body.dentro .firma { opacity: 1; transform: none; }
   0% { opacity: 0; transform: scale(0.3) rotate(-6deg); letter-spacing: -0.1em; }
   60% { opacity: 1; transform: scale(1.12) rotate(2deg); }
   100% { opacity: 1; transform: scale(1) rotate(0deg); letter-spacing: 0.02em; }
+}
+
+/* ---------- Invito a girare il telefono ---------- */
+.gira {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: none;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(3, 4, 9, 0.93);
+}
+.solo-verticale { display: none; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  body.dentro:not(.verticale-ok) .gira { display: grid; }
+  .solo-verticale { display: inline; }
+}
+.gira p { margin: 0; }
+.gira-telefono {
+  width: 92px;
+  fill: none;
+  stroke: var(--oro);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  animation: giraTelefono 2.6s cubic-bezier(.6, 0, .2, 1) infinite;
+}
+@keyframes giraTelefono { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+.gira-titolo { font-family: var(--serif); font-size: 1.9rem; font-weight: 600; color: #fbf6ea; }
+.gira-testo { max-width: 290px; line-height: 1.55; color: var(--tenue); }
+.gira .pulsante { margin-top: 12px; }
+
+/* ---------- Telefono in orizzontale: ingresso, dedica, scheda ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  #intro { padding: 10px 24px; }
+  .occhiello { margin-bottom: 8px; }
+  h1 { font-size: clamp(2.2rem, 13vh, 3.6rem); }
+  .intro-testo { margin: 12px auto 16px; font-size: 0.9rem; line-height: 1.45; }
+  #entra { padding: 11px 32px; }
+  .stato-carica { margin-top: 8px; }
+  .intro-nota { margin: 4px 0 0; }
+
+  .firma { left: calc(max(22px, env(safe-area-inset-left)) + 112px); top: 12px; bottom: auto; padding: 5px 14px 5px 8px; gap: 9px; white-space: nowrap; }
+  .firma-icona { width: 24px; height: 24px; padding: 4px; }
+  .firma-da { font-size: 0.85rem; }
+  .firma-aiuto { margin-top: 0 !important; font-size: 0.6rem; }
+
+  #scheda {
+    right: max(12px, env(safe-area-inset-right));
+    width: min(400px, 48vw);
+    max-height: calc(100dvh - 20px);
+    padding: 20px 22px 20px;
+  }
+  .chiudi { position: sticky; float: right; top: 0; left: auto; margin: -6px -8px 0 8px; background: var(--vetro); }
+  .numero-grande { display: none; }
+  .s-data { margin-top: 4px; }
+  #scheda h2 { font-size: 1.5rem; margin: 10px 0; }
+  .s-sottotitolo { margin-bottom: 10px; }
+  .s-testo { font-size: 0.92rem; line-height: 1.55; }
+  .s-foto { margin-bottom: 12px; }
+  .s-foto img { height: 45vh; }
+  .s-foto.intera { display: flex; justify-content: center; gap: 8px; }
+  .s-foto.intera img { flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; max-height: 48vh; margin: 0; }
+  .s-foto.intera img:not(:only-child) { max-width: calc(50% - 4px); object-fit: contain; }
+  .s-azioni { margin-top: 16px; }
+  .sondaggio-scheda { padding: 28px 30px 22px; }
+  .risposte { margin-top: 20px; }
 }

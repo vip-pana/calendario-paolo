@@ -32,7 +32,7 @@
       <p class="intro-testo">Alcuni tasti sono illuminati: suonali. In ognuno c'è una curiosità sulla musica o su di te. L'ultima nota si accende alla fine.</p>
       <button id="entra" disabled>Accordo il pianoforte…</button>
       <p class="stato-carica" id="stato-carica" role="status" aria-live="polite">Caricamento 0%</p>
-      <p class="intro-nota">Alza il volume</p>
+      <p class="intro-nota">Alza il volume<span class="solo-verticale"> e gira il telefono in orizzontale</span></p>
     </div>
   </section>
   <script>
@@ -92,8 +92,10 @@
   </header>
 
   <footer id="barra">
-    <p id="conteggio" class="conteggio"></p>
-    <div id="mappa" class="mappa"></div>
+    <div class="sopra-tasti">
+      <p id="conteggio" class="conteggio"></p>
+      <div id="mappa" class="mappa"></div>
+    </div>
     <div id="scorri" class="scorri"><div id="tasti" class="tasti"></div></div>
   </footer>
 
@@ -117,7 +119,7 @@
     <span class="s-tipo a" id="s-tipo"></span>
     <h2 class="a" id="s-titolo"></h2>
     <p class="s-sottotitolo a" id="s-sottotitolo" hidden></p>
-    <figure class="s-foto a" id="s-foto" hidden><img alt="" loading="lazy" /></figure>
+    <figure class="s-foto a" id="s-foto" hidden></figure>
     <p class="s-testo a" id="s-testo"></p>
     <p class="s-todo a" id="s-todo" hidden>Casella da completare: riscrivi il testo in contenuti.js</p>
     <div class="s-yt a" id="s-yt" hidden></div>
@@ -160,6 +162,13 @@
     <div id="cursore-finto" class="cursore-finto" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="M4 2 L4 20 L8.5 15.5 L11.5 22 L14 21 L11 14.5 L17 14.5 Z" /></svg>
     </div>
+  </div>
+
+  <div id="gira" class="gira" role="dialog" aria-label="Gira il telefono">
+    <svg class="gira-telefono" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="6" width="26" height="52" rx="5" /><path d="M29 11h6" /></svg>
+    <p class="gira-titolo">Gira il telefono</p>
+    <p class="gira-testo">In orizzontale i tasti sono più grandi. Se lo schermo non si gira, togli il blocco rotazione.</p>
+    <button id="gira-comunque" class="pulsante secondario">Resta in verticale</button>
   </div>
 
   <div id="avviso" class="avviso" role="status"></div>
