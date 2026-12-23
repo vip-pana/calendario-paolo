@@ -107,7 +107,7 @@ const CONTENUTI = [
     tipo: "paolo",
     titolo: "Down by the Riverside",
     oggetto: "riva",
-    youtube: "ivhOm2HWFPY",
+    audio: "img/riverside.m4a", // solo il ritornello, da 1:00 a 1:18; il brano intero è nel link
     link: "https://www.youtube.com/watch?v=ivhOm2HWFPY",
     testo:
       "Paolo non ha una canzone preferita in assoluto, ma questa è sicuramente tra quelle. Down by the Riverside è uno spiritual tradizionale americano, e questa è la versione di Willie Jones. Dice di posare la spada e lo scudo in riva al fiume. Eccoli.",

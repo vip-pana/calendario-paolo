@@ -3436,7 +3436,7 @@ function compilaScheda(g) {
   const link = $("#s-link");
   link.hidden = !v.link;
   if (v.link) link.href = v.link;
-  link.textContent = v.youtube ? "Apri su YouTube" : "Ascolta";
+  link.textContent = v.link?.includes("youtube.com") ? "Apri su YouTube" : "Ascolta";
   // Brano da YouTube: il lettore si carica solo quando si preme "Ascolta qui".
   if (stato.brano !== idBrano(v)) fermaBrano();
   $("#s-ascolta").hidden = !idBrano(v) || stato.brano === idBrano(v);
