@@ -232,4 +232,12 @@ const CONTENUTI = [
     link: "https://www.youtube.com/watch?v=mNz4XqQ09Ok",
     testo: "Festina, My Time. Le lancette di questo segnano l'ora giusta, controlla pure.",
   },
+  {
+    giorno: 29,
+    tipo: "paolo",
+    titolo: "Alt!",
+    oggetto: "alt",
+    suono: "fischietto",
+    testo: "Fermo lì, Paolo. Mani lontane dalla tastiera e favorisca i documenti.",
+  },
 ];

@@ -36,8 +36,8 @@ const FINALE = 24; // il messaggio di Marta: si apre dopo le altre note di Paolo
 const giorniDi = (tipo) => CONTENUTI.filter((c) => c.tipo === tipo).map((c) => c.giorno).sort((a, b) => a - b);
 const DI_PAOLO = giorniDi("paolo");
 const tastoDi = new Map(); // giorno -> nota MIDI
-const TASTI_PAOLO = { 16: 48, 26: 55, 10: 59, 3: 64, 25: 67, 7: 71, 28: 76, 19: 81, 13: 84, 27: 88, 24: 95 };
-const TASTI_MUSICA = [49, 52, 54, 58, 61, 62, 66, 70, 73, 74, 78, 79, 82, 87, 90, 91, 94];
+const TASTI_PAOLO = { 16: 48, 29: 50, 26: 55, 10: 59, 3: 64, 25: 67, 7: 71, 28: 76, 19: 81, 13: 84, 27: 88, 24: 95 };
+const TASTI_MUSICA = [85, 52, 54, 58, 61, 62, 66, 70, 73, 74, 78, 79, 82, 87, 90, 91, 94];
 DI_PAOLO.forEach((g) => tastoDi.set(g, TASTI_PAOLO[g]));
 giorniDi("musica").forEach((g, i) => tastoDi.set(g, TASTI_MUSICA[i]));
 const giornoDi = new Map([...tastoDi].map(([g, m]) => [m, g])); // nota MIDI -> giorno
@@ -2583,7 +2583,79 @@ function oggOrologio() {
   return g;
 }
 
-const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggFrankie, telefono: oggTelefono, moka: oggMoka, riva: oggRiva, disco: oggDiscoOro, sorriso: oggSorriso, piscina: oggPiscina, vaso: oggVaso, orologio: oggOrologio };
+/* ---------- Il cartello ALT ---------- */
+
+const texAlt = texCanvas(1024, 1024, (x) => {
+  const cerchio = (r, colore) => {
+    x.fillStyle = colore;
+    x.beginPath();
+    x.arc(512, 512, r, 0, Math.PI * 2);
+    x.fill();
+  };
+  cerchio(512, "#f7f5f0");
+  cerchio(492, "#c8102e");
+  cerchio(372, "#f7f5f0");
+  x.fillStyle = "#15151a";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.font = "900 330px Arial, Helvetica, sans-serif";
+  x.fillText("ALT", 512, 530, 640);
+});
+
+// Un fischietto che fischia e, al primo fischio, il cartello ALT che salta su.
+const FISCHI = [[0, 0.22], [0.34, 1.0]]; // inizio e durata, in secondi
+function oggAlt() {
+  const g = new THREE.Group();
+  const cartello = new THREE.Group(); // il perno è la base del palo
+  cartello.position.set(-0.1, -0.95, 0);
+  cartello.scale.setScalar(0.001);
+  g.add(cartello);
+  const metallo = new THREE.MeshPhysicalMaterial({ color: 0xb9bec8, metalness: 1, roughness: 0.3, clearcoat: 0.5 });
+  cartello.add(pezzo(new THREE.CylinderGeometry(0.3, 0.34, 0.07, 48), MAT.nero, 0, 0.035, 0));
+  cartello.add(pezzo(new THREE.CylinderGeometry(0.032, 0.032, 1.2, 24), metallo, 0, 0.6, -0.05));
+  const disco = new THREE.Group();
+  disco.position.y = 1.25;
+  cartello.add(disco);
+  const lamiera = pezzo(new THREE.CylinderGeometry(0.6, 0.6, 0.035, 72), metallo);
+  lamiera.rotation.x = Math.PI / 2;
+  const faccia = new THREE.MeshStandardMaterial({ map: texAlt, roughness: 0.45, emissive: 0xffffff, emissiveMap: texAlt, emissiveIntensity: 0.18 });
+  disco.add(lamiera, pezzo(new THREE.CircleGeometry(0.585, 72), faccia, 0, 0, 0.022));
+  const retro = pezzo(new THREE.CircleGeometry(0.585, 72), faccia, 0, 0, -0.022);
+  retro.rotation.y = Math.PI;
+  disco.add(retro);
+
+  // Il fischietto: camera tonda, imboccatura, finestrella, pallina e anello.
+  const fischietto = new THREE.Group();
+  fischietto.position.set(0.6, -0.5, 0.42);
+  g.add(fischietto);
+  const camera = pezzo(new THREE.CylinderGeometry(0.15, 0.15, 0.17, 48), MAT.oro);
+  camera.rotation.x = Math.PI / 2;
+  fischietto.add(camera);
+  fischietto.add(pezzo(new RoundedBoxGeometry(0.34, 0.1, 0.17, 4, 0.02), MAT.oro, 0.17, 0.1, 0));
+  fischietto.add(pezzo(new RoundedBoxGeometry(0.09, 0.075, 0.14, 4, 0.02), MAT.nero, 0.35, 0.1, 0));
+  fischietto.add(pezzo(new THREE.BoxGeometry(0.06, 0.02, 0.12), MAT.nero, 0.04, 0.147, 0));
+  const pallina = pezzo(new THREE.SphereGeometry(0.03, 20, 14), MAT.rosso, 0.03, 0.15, 0);
+  fischietto.add(pallina, pezzo(new THREE.TorusGeometry(0.045, 0.01, 12, 32), metallo, -0.185, 0.03, 0));
+
+  let inizio = -99;
+  g.userData.attiva = () => (inizio = performance.now() / 1000);
+  g.userData.giro = (t) => Math.sin(t * 0.7) * 0.16;
+  g.userData.anima = (t) => {
+    const p = performance.now() / 1000 - inizio;
+    const fischia = FISCHI.some(([a, d]) => p > a && p < a + d);
+    // Il cartello compare con uno scatto e trema finché dura il fischio.
+    const su = inizio < 0 ? 0 : gsap.parseEase("back.out(2.2)")(THREE.MathUtils.clamp((p - 0.05) / 0.45, 0, 1));
+    cartello.scale.setScalar(Math.max(su, 0.001));
+    disco.rotation.y = (1 - THREE.MathUtils.smoothstep(p, 0.05, 0.75)) * Math.PI * 2 * (inizio < 0 ? 0 : 1);
+    cartello.rotation.z = Math.sin(p * 17) * 0.09 * Math.exp(-Math.max(p, 0) * 1.6);
+    fischietto.rotation.z = 0.25 + Math.sin(t * 1.4) * 0.05 + (fischia ? Math.sin(t * 70) * 0.06 : 0);
+    fischietto.scale.setScalar(fischia ? 1.12 : 1);
+    pallina.position.y = 0.145 + (fischia ? Math.abs(Math.sin(t * 45)) * 0.03 : 0);
+  };
+  return g;
+}
+
+const OGGETTI_SPECIALI = { phon: oggPhon, gatto: oggFrankie, telefono: oggTelefono, moka: oggMoka, riva: oggRiva, disco: oggDiscoOro, sorriso: oggSorriso, piscina: oggPiscina, vaso: oggVaso, orologio: oggOrologio, alt: oggAlt };
 
 // Miagolio vero: due miagolii di un gatto siamese registrati da Svobodat,
 // "Siamese Cat 01.flac" su Wikimedia Commons, licenza CC BY-SA 4.0.
@@ -2950,6 +3022,59 @@ function suonoLuccichio(ritardo = 0, salto = 0) {
   });
 }
 
+// Fischietto da vigile: due toni vicini, la pallina che li fa tremare e un po' di soffio.
+function suonoFischietto() {
+  if (!actx) return;
+  for (const [ritardo, durata] of FISCHI) {
+    const t = actx.currentTime + ritardo, fine = t + durata;
+    const uscita = actx.createGain();
+    uscita.gain.setValueAtTime(0.0001, t);
+    uscita.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+    uscita.gain.setValueAtTime(0.3, fine - 0.05);
+    uscita.gain.exponentialRampToValueAtTime(0.0001, fine);
+    uscita.connect(master);
+    const trillo = actx.createGain();
+    trillo.gain.value = 0.6;
+    trillo.connect(uscita);
+    const pallina = actx.createOscillator();
+    pallina.frequency.setValueAtTime(26, t);
+    pallina.frequency.linearRampToValueAtTime(38, t + 0.12);
+    const forza = actx.createGain(), altezza = actx.createGain();
+    forza.gain.value = 0.4;
+    altezza.gain.value = 90;
+    pallina.connect(forza).connect(trillo.gain);
+    pallina.connect(altezza);
+    [[2650, 0.5], [3080, 0.38], [5730, 0.06]].forEach(([f, vol]) => {
+      const o = actx.createOscillator();
+      o.frequency.setValueAtTime(f * 0.88, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
+      o.frequency.setValueAtTime(f, fine - 0.06);
+      o.frequency.exponentialRampToValueAtTime(f * 0.85, fine);
+      altezza.connect(o.frequency);
+      const gn = actx.createGain();
+      gn.gain.value = vol;
+      o.connect(gn).connect(trillo);
+      o.start(t);
+      o.stop(fine + 0.02);
+    });
+    const rumore = actx.createBuffer(1, Math.ceil(actx.sampleRate * durata), actx.sampleRate);
+    const dati = rumore.getChannelData(0);
+    for (let i = 0; i < dati.length; i++) dati[i] = Math.random() * 2 - 1;
+    const soffio = actx.createBufferSource();
+    soffio.buffer = rumore;
+    const filtro = actx.createBiquadFilter();
+    filtro.type = "bandpass";
+    filtro.frequency.value = 3000;
+    filtro.Q.value = 1.5;
+    const gs = actx.createGain();
+    gs.gain.value = 0.18;
+    soffio.connect(filtro).connect(gs).connect(trillo);
+    soffio.start(t);
+    pallina.start(t);
+    pallina.stop(fine + 0.02);
+  }
+}
+
 // Il suono e l'animazione speciale di un tasto (phon, miagolio, notifica...).
 const EFFETTI = {
   phon: { pulsante: "Accendi il phon", via: (reg) => accendiPhon(reg) },
@@ -2996,6 +3121,15 @@ const EFFETTI = {
       avviaAudio();
       abbassaMusica(3);
       suonoRegistrato("vaso-rotto", CADUTA_VASO);
+      reg?.userData.oggetto.userData.attiva?.();
+    },
+  },
+  fischietto: {
+    pulsante: "Fischia ancora",
+    via: (reg) => {
+      avviaAudio();
+      abbassaMusica(2.5);
+      suonoFischietto();
       reg?.userData.oggetto.userData.attiva?.();
     },
   },
