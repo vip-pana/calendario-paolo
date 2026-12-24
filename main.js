@@ -58,6 +58,7 @@ const stato = {
   dock: 0, // quanto l'inquadratura si alza per la tastiera in basso
   spostamento: 0, // sposta l'inquadratura quando c'è la scheda
   melodia: false,
+  libero: false, // pianoforte normale: i tasti suonano e basta
 };
 
 /* =====================================================================
@@ -389,6 +390,7 @@ function nota(midi, quando = 0, durata = 2.4, volume = 0.3) {
   gn.gain.value = 0.1;
   src.connect(bp).connect(gn).connect(uscita);
   src.start(t);
+  return uscita.gain;
 }
 
 caricamento.passo(0.55);
@@ -3266,7 +3268,7 @@ function premiTasto(midi, durata = 0.2, conNota = true) {
 function aggiornaTastiGiorni() {
   for (const [g, m] of tastoDi) {
     const t = tasti.get(m);
-    t.userData.base = aperti.has(g) ? 0.75 : bloccato(g) ? 0 : 0.28;
+    t.userData.base = stato.libero ? 0 : aperti.has(g) ? 0.75 : bloccato(g) ? 0 : 0.28;
     t.material.emissiveIntensity = t.userData.base;
   }
 }
@@ -3421,7 +3423,7 @@ function programmaMusica() {
 }
 
 function avviaMusica() {
-  if (!musica.accesa || stato.melodia || stato.brano || !actx) return;
+  if (!musica.accesa || stato.libero || stato.melodia || stato.brano || !actx) return;
   preparaMusica();
   if (!musica.ferma) return;
   musica.ferma = false;
@@ -3505,8 +3507,9 @@ function costruisciTastiera() {
       b.className = nero ? "tasto nero" : "tasto";
       if (nero) b.style.left = `${(bianchi / 7) * 100}%`;
       else bianchi++;
-      if (DI_PAOLO.includes(giornoDi.get(midi))) b.dataset.nome = nomeNota(midi);
-      b.addEventListener("click", () => suonaTasto(midi));
+      b.dataset.midi = midi;
+      // Da pianoforte normale suona già al tocco (vedi sotto): qui resta solo il tasto Invio.
+      b.addEventListener("click", (e) => (stato.libero && e.detail > 0 ? null : suonaTasto(midi)));
       o.appendChild(b);
       pulsanti.set(midi, b);
       const punto = document.createElement("i");
@@ -3538,20 +3541,24 @@ function disegnaProgresso() {
     const g = giornoDi.get(midi);
     const punto = mappa.querySelector(`[data-midi="${midi}"]`);
     let detto = `${nomeNota(midi)} ${ottava(midi)}`;
+    // Il nome è scritto sui tasti di Paolo; nel pianoforte normale solo sui Do.
+    if (stato.libero ? midi % 12 === 0 : DI_PAOLO.includes(g)) b.dataset.nome = nomeNota(midi);
+    else delete b.dataset.nome;
     if (g !== undefined) {
-      const aperto = aperti.has(g), chiuso = bloccato(g);
+      const sorpresa = !stato.libero, aperto = sorpresa && aperti.has(g), chiuso = sorpresa && bloccato(g);
       for (const el of [b, punto]) {
-        el.classList.toggle("speciale", !aperto && !chiuso);
+        el.classList.toggle("speciale", sorpresa && !aperto && !chiuso);
         el.classList.toggle("aperto", aperto);
         el.classList.toggle("bloccato", chiuso);
       }
-      detto += aperto ? `, ${voce(g).titolo}` : chiuso ? ", l'ultima nota" : ", una sorpresa da scoprire";
+      if (sorpresa) detto += aperto ? `, ${voce(g).titolo}` : chiuso ? ", l'ultima nota" : ", una sorpresa da scoprire";
     }
     b.setAttribute("aria-label", detto);
   }
   const n = aperti.size;
-  $("#conteggio").textContent =
-    n === tastoDi.size ? "Hai suonato tutte le sorprese. Buon Natale, Paolo!" : n === 0 ? "Suona un tasto illuminato" : `${n} sorpres${n === 1 ? "a scoperta" : "e scoperte"} su ${tastoDi.size}`;
+  $("#conteggio").textContent = stato.libero
+    ? "Suona quello che vuoi"
+    : n === tastoDi.size ? "Hai suonato tutte le sorprese. Buon Natale, Paolo!" : n === 0 ? "Suona un tasto illuminato" : `${n} sorpres${n === 1 ? "a scoperta" : "e scoperte"} su ${tastoDi.size}`;
 }
 
 function compilaScheda(g) {
@@ -3710,12 +3717,12 @@ function inquadraSorpresa(reg) {
 function suonaTasto(midi) {
   avviaAudio();
   const g = giornoDi.get(midi);
-  if (stato.dentro && stato.aperto === null && g !== undefined && !bloccato(g)) return apriTasto(g);
+  if (stato.dentro && !stato.libero && stato.aperto === null && g !== undefined && !bloccato(g)) return apriTasto(g);
   nota(midi, 0, 2.4, 0.3);
   premiTasto(midi, 0.25);
   illuminaPulsante(midi);
   abbassaMusica(1.4);
-  if (g !== undefined && bloccato(g)) {
+  if (!stato.libero && g !== undefined && bloccato(g)) {
     const n = mancanoPrimaDelFinale();
     mostraAvviso(n === 1 ? "Questa è l'ultima: prima manca un'altra sorpresa su di te" : `Questa è l'ultima: prima mancano ${n} sorprese su di te`);
   }
@@ -3812,7 +3819,7 @@ canvas.addEventListener("pointerleave", () => {
 function controlloHover() {
   if (!stato.dentro || stato.aperto !== null) return;
   const midi = colpito();
-  const g = midi === null ? undefined : giornoDi.get(midi);
+  const g = midi === null || stato.libero ? undefined : giornoDi.get(midi);
   canvas.style.cursor = midi !== null ? "pointer" : "grab";
   if (g !== undefined) {
     etichettaHover.innerHTML = `<b>${nomeNota(midi)}</b>${aperti.has(g) ? voce(g).titolo : bloccato(g) ? "L'ultima nota" : "Suonami"}`;
@@ -4184,6 +4191,67 @@ $("#s-piaciuto").addEventListener("click", apriSondaggio);
 addEventListener("resize", () => sond.aperto && misuraPhon());
 
 /* =====================================================================
+   Il pianoforte normale: niente sorprese, si suona e basta
+   ===================================================================== */
+
+const dita = new Map(); // dito, mouse o tasto del computer -> nota che sta suonando
+
+function premi(chi, midi) {
+  avviaAudio();
+  dita.set(chi, { midi, volume: nota(midi, 0, 4.5, 0.3) });
+  premiTasto(midi, 0.25);
+  pulsanti.get(midi)?.classList.add("premuto");
+}
+
+function lascia(chi) {
+  const d = dita.get(chi);
+  if (!d) return;
+  dita.delete(chi);
+  // Lo smorzatore torna sulla corda.
+  if (actx) d.volume?.setTargetAtTime(0, actx.currentTime + 0.05, 0.14);
+  if (![...dita.values()].some((x) => x.midi === d.midi)) pulsanti.get(d.midi)?.classList.remove("premuto");
+}
+
+// Il tasto sotto il dito: strisciando si passa da uno all'altro.
+function tastoSotto(e) {
+  const m = document.elementFromPoint(e.clientX, e.clientY)?.closest(".tasto")?.dataset.midi;
+  return m === undefined ? null : Number(m);
+}
+scorri.addEventListener("pointerdown", (e) => {
+  if (!stato.libero || e.button > 0) return;
+  const m = tastoSotto(e);
+  if (m !== null) premi(e.pointerId, m);
+});
+addEventListener("pointermove", (e) => {
+  const d = dita.get(e.pointerId);
+  if (!d) return;
+  const m = tastoSotto(e);
+  if (m === null || m === d.midi) return;
+  lascia(e.pointerId);
+  premi(e.pointerId, m);
+});
+addEventListener("pointerup", (e) => lascia(e.pointerId));
+addEventListener("pointercancel", (e) => lascia(e.pointerId));
+addEventListener("keyup", (e) => lascia(e.code));
+addEventListener("blur", () => [...dita.keys()].forEach(lascia));
+scorri.addEventListener("contextmenu", (e) => stato.libero && e.preventDefault());
+
+$("#libero").addEventListener("click", (e) => {
+  avviaAudio();
+  if (stato.aperto !== null) chiudiScheda();
+  stato.libero = !stato.libero;
+  [...dita.keys()].forEach(lascia);
+  document.body.classList.toggle("libero", stato.libero);
+  e.currentTarget.textContent = stato.libero ? "Torna alle sorprese" : "Pianoforte normale";
+  etichettaHover.classList.remove("visibile");
+  avviso.classList.remove("visibile");
+  aggiornaTastiGiorni();
+  disegnaProgresso();
+  if (stato.libero) fermaMusica();
+  else avviaMusica();
+});
+
+/* =====================================================================
    Comandi
    ===================================================================== */
 
@@ -4193,7 +4261,7 @@ addEventListener("keydown", (e) => {
   // Dal computer si suona anche con la tastiera: A S D F G H J sono Do Re Mi Fa Sol La Si.
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !stato.dentro || stato.aperto !== null || sond.aperto) return;
   const i = ["KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK"].indexOf(e.code);
-  if (i >= 0) suonaTasto(60 + i);
+  if (i >= 0) stato.libero ? premi(e.code, 60 + i) : suonaTasto(60 + i);
 });
 
 // Su telefono la scheda si chiude trascinando giù la maniglia.

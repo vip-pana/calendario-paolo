@@ -337,6 +337,25 @@ body.scheda-aperta .firma { opacity: 0 !important; transition-delay: 0s; }
 
 /* Telefono in orizzontale e tablet: due ottave. */
 @media (min-width: 600px) { #barra { --visti: 14; } }
+/* Il pulsante che spegne le sorprese e lascia un pianoforte normale. */
+.libero-pulsante {
+  margin: 6px 0 2px;
+  padding: 7px 16px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: rgba(12, 14, 26, 0.6);
+  color: var(--oro-chiaro);
+  font: 500 0.8rem Inter, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.libero-pulsante:hover, body.libero .libero-pulsante { border-color: var(--oro); }
+.libero-pulsante:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
+/* Le dita suonano invece di far scorrere: per cambiare ottava c'è la mappa. */
+body.libero .scorri, body.libero .tasto { touch-action: none; }
+body.libero .tasto { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body.libero #musica { display: none; }
+
 /* Computer: tutte e quattro, la mappa non serve. */
 @media (min-width: 1000px) {
   #barra { --visti: 28; --alta: clamp(130px, 21vh, 190px); }
@@ -353,8 +372,10 @@ body.scheda-aperta .firma { opacity: 0 !important; transition-delay: 0s; }
     background: linear-gradient(180deg, transparent, #050507 40px);
   }
   .scorri { width: auto; margin: 0; border-radius: 0; }
-  .sopra-tasti { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
-  .conteggio { font-size: 0.9rem; }
+  .sopra-tasti { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; }
+  .conteggio { font-size: 0.9rem; line-height: 1.2; text-wrap: balance; }
+  .libero-pulsante { margin: 0; flex: none; }
+  .mappa { flex: none; }
   .mappa { display: flex; margin: 0; }
   .mappa-ottava { height: 40px; padding: 11px 6px; }
   .tasto.nero { height: 58%; }
@@ -367,6 +388,12 @@ body.scheda-aperta .firma { opacity: 0 !important; transition-delay: 0s; }
   .tasto::before { bottom: 8px !important; }
   .tasto[data-nome]::after { bottom: 22px; }
   .marchio span { display: none; }
+}
+@media (max-height: 500px) and (max-width: 740px) {
+  .conteggio { font-size: 0.74rem; }
+  .libero-pulsante { padding: 6px 11px; font-size: 0.72rem; }
+  .mappa { gap: 2px; }
+  .mappa-ottava { padding: 11px 4px; }
 }
 @media (max-width: 560px) { .marchio strong { font-size: 1.1rem; } }
 
