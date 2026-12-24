@@ -238,6 +238,7 @@ const CONTENUTI = [
     titolo: "Alt!",
     oggetto: "alt",
     suono: "fischietto",
-    testo: "Fermo lì, Paolo. Mani lontane dalla tastiera e favorisca i documenti.",
+    testo:
+      "Con il tuo solito impeccabile Storytelling, ci hai fatto morire dal ridere e ci hai regalato l'ennesima delle tue storie indimenticabili.\nL'unico suono che gli si addice è proprio questo.",
   },
 ];
